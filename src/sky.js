@@ -24,13 +24,13 @@ export function atmosphere(scene) {
       }`
   }))
   sky.renderOrder=-100
-  scene.add(sky)
+  const backdrop=new T.Group();backdrop.add(sky);scene.add(backdrop)
   const s=[]
   for(let i=0;i<2000;i++){
     let a=Math.random()*6.283,b=Math.random()*1.35+.12
     s.push(Math.cos(a)*180*Math.cos(b),180*Math.sin(b),Math.sin(a)*180*Math.cos(b))
   }
-  scene.add(new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(s,3)),
+  backdrop.add(new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(s,3)),
     new T.PointsMaterial({color:0xfff1d8,size:.37,transparent:true,opacity:.86,fog:false})))
   const snow=new T.BufferGeometry()
   const flakes=[],count=innerWidth<700?3500:7200
@@ -56,5 +56,5 @@ export function atmosphere(scene) {
   dots.frustumCulled=false
   dots.renderOrder=10
   scene.add(dots)
-  return (t,h)=>{dots.material.uniforms.now.value=t;dots.material.uniforms.scale.value=h/800}
+  return (t,h,camera)=>{backdrop.position.copy(camera.position);dots.material.uniforms.now.value=t;dots.material.uniforms.scale.value=h/800}
 }

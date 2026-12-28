@@ -36,20 +36,22 @@ function maps(){
   return {grain:{value:grain},tracks:{value:tracks}}
 }
 
-function ice(scene){
+function ice(scene,track){
+  const street=!!track
   const uniforms={...maps(),car:{value:new THREE.Vector4()},spec:{value:new THREE.Vector3()}}
   // Paint light spill and occlusion in the same pass as the frosted ground.
   const material=new THREE.ShaderMaterial({
+    defines: street?{STREET:1}:{},
     uniforms,
     vertexShader:`
-      varying vec2 p;
+      varying vec2 p,roadUV;
       void main(){
         vec4 pos=modelMatrix*vec4(position,1.);
-        p=pos.xz;
+        p=pos.xz; roadUV=uv;
         gl_Position=projectionMatrix*viewMatrix*pos;
       }`,
     fragmentShader:`
-      varying vec2 p;
+      varying vec2 p,roadUV;
       uniform vec4 car;
       uniform vec3 spec;
       uniform sampler2D grain,tracks;
@@ -72,6 +74,33 @@ function ice(scene){
         float streak=dot(vec2(axis.y,-axis.x),p);
         float warm=soft(vec2(streak*.46,r*.11))*smoothstep(-4.,1.,-dot(axis,p));
         c+=vec3(.39,.19,.025)*warm*(.24+sparkle*flake*2.6);
+        #ifdef STREET
+        // roadUV stores lateral position and distance in metres. Tyre paths,
+        // patchy salt, centre dashes and lamp reflections follow the bends.
+        float u=roadUV.x, s=roadUV.y, w=${track?.width??7};
+        float edge=abs(u);
+        float side=step(0.,u);
+        float intersection=0.;
+        float crossing=0.;
+        ${track?.junctions.map(j=>'intersection=max(intersection,1.-smoothstep(3.8,4.,abs(s-'+j.toFixed(3)+')));crossing=max(crossing,1.-smoothstep(1.1,1.15,abs(abs(s-'+j.toFixed(3)+')-6.)));').join('')??''}
+        float groove=abs(abs(edge-w*.46)-.86);
+        float frost=smoothstep(.38,.85,cloud+flake*.07)*.34;
+        float lane=smoothstep(.21,.65,groove+.28*flake);
+        float shoulder=smoothstep(w-1.55,w+.55,edge+.85*cloud+.51*flake);
+        float grainA=(flake-.5)*.08+(sparkle-.5)*.067;
+        c=mix(vec3(.155,.198,.27),vec3(.35,.44,.54),frost+lane*.45+cloud*.15)+grainA;
+        c+=vec3(.46,.49,.51)*shoulder;
+        float marking=(1.-smoothstep(.073,.098,edge))*(1.-step(3.8,mod(s+1.,9.)));
+        marking+=1.-smoothstep(.063,.096,abs(edge-w+.85));
+        marking=marking*(1.-intersection)+crossing*step(.52,fract(u+.5))*step(edge,w-1.2);
+        c=mix(c,vec3(.89,.9,.91),min(1.,marking)*(.68+.21*flake));
+        float lamp=mod(s+11.,22.)-11.;
+        float glow=soft(vec2(lamp*.19,(edge-w)*.28));
+        c+=glow*vec3(.41,.23,.066)*(.62+.62*sparkle);
+        c+=vec3(.13,.084,.05)*soft(vec2(lamp*.13,edge*.22));
+        float start=step(s,1.3)*step(edge,w-.77);
+        c=mix(c,mix(vec3(.15),vec3(.85),mod(floor(u/.65)+floor(s/.65),2.)),start*.84);
+        #endif
         vec2 v=p-car.xy;
         vec2 q=vec2(dot(v,car.zw),dot(v,vec2(-car.w,car.z)));
         vec2 dist=abs(q);
@@ -83,6 +112,9 @@ function ice(scene){
         float beam=soft(vec2((dist.x-.55)/(.49+.22*max(z,0.)),(z-1.5)*.17));
         beam*=smoothstep(-.1,1.,z);
         c+=vec3(.49,.365,.115)*beam*(.79+flake*.32);
+        #ifdef STREET
+        c+=vec3(.34,.31,.22)*soft(vec2(dist.x/(1.1+.14*max(0.,z)),(z-5.)*.092))*smoothstep(0.,1.,z);
+        #endif
         vec2 tail=vec2(dist.x-.57,q.y-spec.x);
         float rear=soft(tail*vec2(2.4,.97))*smoothstep(-.24,.3,tail.y);
         c+=vec3(.45,-.141,-.14)*rear*spec.z*(.8+.42*flake);
@@ -90,6 +122,25 @@ function ice(scene){
         gl_FragColor=vec4(c,1.);
       }`
   })
+  if(street){
+    const pts=[],uv=[],idx=[],n=Math.ceil(track.length/1.3)
+    for(let j=0;j<=n;j++){
+      const s=track.length*j/n
+      for(const u of [-track.width-1.2,track.width+1.2]){
+        const p=track.at(s,u)
+        pts.push(p.x,0,p.z);uv.push(u,s)
+      }
+      const i=2*j
+      if(j<n)idx.push(i,i+1,i+2,i+2,i+1,i+3)
+    }
+    const g=new THREE.BufferGeometry()
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3))
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx)
+    scene.add(new THREE.Mesh(g,material))
+    const base=new THREE.Mesh(new THREE.PlaneGeometry(1500,1500),new THREE.MeshLambertMaterial({color:0xb4c9ea}))
+    base.rotation.x=-Math.PI/2;base.position.y=-.07;scene.add(base)
+    return uniforms
+  }
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(184,184),material)
   floor.rotation.x=-Math.PI/2
   scene.add(floor)
@@ -123,7 +174,7 @@ function prints(scene){
       void main(){
         float q=abs(offset);
         float ridge=smoothstep(.57,.75,q);
-        vec3 color=mix(vec3(.19,.29,.47),vec3(.94,.98,1.),ridge);
+        vec3 color=mix(vec3(.048,.068,.115),vec3(.82,.89,1.),ridge);
         gl_FragColor=vec4(color,alpha*(1.-smoothstep(.75,1.,q))*(1.-.18*ridge));
       }`
   })
@@ -231,8 +282,8 @@ function spray(scene){
   return {tick,reset}
 }
 
-export function createSnow(scene){
-  const iceMap=ice(scene),trail=prints(scene),plume=spray(scene)
+export function createSnow(scene,track){
+  const iceMap=ice(scene,track),trail=prints(scene),plume=spray(scene)
   function reset(){trail.reset();plume.reset()}
   function update(dt,d,model,braking){
     const s=Math.sin(d.yaw),c=Math.cos(d.yaw),sedan=model==='E34',axle=sedan?1.39:1.28
@@ -240,8 +291,8 @@ export function createSnow(scene){
     const drift=Math.min(1,Math.abs(d.slip)*1.7)
     iceMap.car.value.set(d.x,d.z,c,-s)
     iceMap.spec.value.set(sedan?2.32:2.14,axle,braking?1.18:.69)
-    trail.mark(x,z,c,s,.28+drift*.21)
-    plume.tick(dt,x,z,c,s,d,Math.min(1,Math.abs(d.speed)/10)*(.19+.81*drift))
+    trail.mark(x,z,c,s,track ? .07+drift*.52:.28+drift*.21)
+    plume.tick(dt,x,z,c,s,d,Math.min(1,Math.abs(d.speed)/10)*(track ? .012+.69*drift:.19+.81*drift))
   }
   return {update,reset}
 }

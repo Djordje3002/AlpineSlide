@@ -1,3 +1,4 @@
+import {buildStreet} from './streetscape.js'
 import * as THREE from 'three';
 
 // The shopfronts are painted once, so even the smallest balconies and
@@ -128,7 +129,7 @@ function clockFace() {
   });
 }
 
-export function createVillage(scene) {
+export function createVillage(scene,track) {
   let seed = 716;
   function random() {
     seed = Math.imul(seed, 1664525) + 1013904223 | 0;
@@ -284,6 +285,8 @@ export function createVillage(scene) {
     tree(-4.54,.32,9);
     tree(4.48,.28,7.46);
   }
+  if(track)buildStreet(track,{world,put,bulb,chalet,church,pool,tree,random,iron,white,bright,painting})
+  else{
   const count = 24;
   for(let i=0;i<count;i++) {
     const angle=i*full/count;
@@ -327,14 +330,24 @@ export function createVillage(scene) {
     put('pine',0x526587,0,h*.4,0,w,h*1.2,w*.68,0,phase);
     put('pine',0xb7cbea,0,h*.817,0,w*.34,h*.41,w*.237,0,phase);
   }
+  }
   const color = new THREE.Color();
-  for (const {geometry, material, items} of batches.values()) {
+  for (const {geometry, material, items:all} of batches.values()) {
+    const groups=new Map()
+    for(const pair of all){
+      const e=pair[0].elements
+      const id=track&&all.length>180?Math.floor(e[12]/105)+100*Math.floor(e[14]/105):0
+      if(!groups.has(id))groups.set(id,[])
+      groups.get(id).push(pair)
+    }
+    for(const items of groups.values()){
     const mesh = new THREE.InstancedMesh(geometry,material,items.length);
     items.forEach(([matrix,tint],i)=>{
       mesh.setMatrixAt(i,matrix);
       mesh.setColorAt(i,color.set(tint));
     });
     scene.add(mesh);
+    }
   }
   batches.clear();
 
@@ -375,5 +388,14 @@ export function createVillage(scene) {
   twinkle.renderOrder=1;
   twinkle.onBeforeRender=(renderer)=>{material.uniforms.pixels.value=renderer.domElement.height;};
   scene.add(twinkle);
-  return t=>{material.uniforms.time.value=t;};
+  const centre=new THREE.Vector3()
+  const chunks=scene.children.filter(m=>m.isInstancedMesh)
+  if(track)for(const m of chunks)m.computeBoundingSphere()
+  return (t,camera)=>{
+    material.uniforms.time.value=t
+    if(track)for(const m of chunks){
+      const sphere=m.boundingSphere
+      m.visible=centre.copy(sphere.center).distanceTo(camera.position)<sphere.radius+180
+    }
+  };
 }

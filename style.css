@@ -112,3 +112,49 @@ h1{width:75%;margin-bottom:3vh}
 #call{top:22%}#clock{font-size:23px}
 dialog{padding:18px}h2{font-size:26px;margin:4px 0}#body strong{font-size:28px}#body{font-size:13px}
 }
+/* Street tour */
+#modes{display:inline-flex;background:#0a172abf;padding:4px;gap:2px;border-radius:24px;border:1px solid #ffffff40;margin-bottom:2vh}
+#modes button{background:transparent;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:7px 20px;border-radius:18px}
+#modes button[aria-pressed=true]{color:#0d1e39;background:var(--cream)}
+#modes button:hover{transform:none;color:#ff7254}
+h1{margin-bottom:3.5vh}
+#goal{font-size:14px}
+body:not([data-street]) :is(#map,#nav,#reset),[data-view=menu] #reset{display:none}
+#map{position:absolute;bottom:calc(6vh + 106px);left:3vw;width:clamp(116px,12vw,185px);border-radius:20%;background:#07152977;backdrop-filter:blur(6px);border:1px solid #fff3}
+#nav{position:absolute;top:calc(3vh + 55px);left:50%;transform:translateX(-50%);font-weight:800;letter-spacing:.02em;border-radius:10px;padding:7px 16px;background:#0a1830c2;color:#ffd083;font-size:16px;white-space:nowrap}
+#nav[data-active]{background:#f74428;color:white}
+[data-street] #call{top:calc(3vh + 108px);font-size:16px}
+[data-street] #progress{font-size:clamp(16px,1.6vw,23px)}
+[data-street] #task{min-width:185px}
+@media(max-aspect-ratio:4/5){
+#garage{bottom:max(33%,209px)}
+#modes{margin-bottom:1.3vh}
+#modes button{padding:5px 14px;font-size:10px}
+#nav{top:calc(12% + 34px);font-size:13px}
+#map{top:calc(3vh + 61px);bottom:auto;width:21vw}
+[data-street] #call{top:calc(12% + 76px);font-size:12px;text-align:center}
+[data-street] header{gap:5px}
+[data-street] header .circle{height:34px;width:34px}
+[data-street] #task{min-width:0}
+[data-street] #progress{font-size:14px}
+[data-street] #combo{bottom:30%;font-size:16px}
+[data-street] #points,[data-street] #speed{bottom:calc(84px + 4vh)}
+}
+@media(max-height:670px) and (min-aspect-ratio:4/5){
+#menu{top:54%}h1{width:70%;margin-bottom:2vh}
+#modes{margin-bottom:1vh;padding:2px}#modes button{font-size:10px;padding:4px 14px}
+#map{bottom:auto;top:24%;width:min(18vw,26vh)}
+#nav{top:calc(3vh + 34px);font-size:13px;padding:5px 11px}
+[data-street] #call{top:calc(3vh + 70px);font-size:12px;padding:5px 10px}
+}
+@media(max-height:430px) and (min-aspect-ratio:4/5){
+#menu{top:56%}h1{width:57%}#goal{font-size:12px}
+#stage{font-size:19px}.row{margin-top:1px}
+}
+@media(max-height:690px) and (max-aspect-ratio:4/5){
+#garage{bottom:202px}
+#garage .circle{width:33px;height:33px}
+#garage strong{font-size:15px}
+#event p{font-size:12px}
+#event .primary{margin-top:10px;height:43px}
+}

@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#101d3b">
 <title>Alpine Slide · Winter Drift Club</title>
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css">
-<script defer src="alpine.js"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script defer src="alpine.js?v=2"></script>
 </head>
 <body data-view="menu">
 <svg class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -19,13 +19,14 @@
 <symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
 <symbol id="forward" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-14 7 7-7 7" stroke-width="3"/></symbol>
 </svg>
-<canvas id="scene" aria-label="Snowy three dimensional drift arena"></canvas>
+<canvas id="scene" aria-label="Winter driving and drifting"></canvas>
 <div class="shade"></div>
 <header>
 <div id="brand"><img src="mark.svg" alt="">WINTER DRIFT CLUB</div>
 <div id="record"><svg><use href="#trophy"/></svg><span>BEST</span> <b id="best">0</b></div>
 <button class="circle" id="sound" aria-label="Mute sound"><svg><use href="#vol"/></svg></button>
 <button class="circle" id="help" aria-label="How to play"><svg><use href="#question"/></svg></button>
+<button class="circle" id="reset" aria-label="Reset car to road" title="Reset car (F)"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg></button>
 <button class="circle" id="pause" aria-label="Pause game"><svg><use href="#pauseIcon"/></svg></button>
 </header>
 <main id="menu">
@@ -47,12 +48,13 @@
 </g></g></svg>
 </h1>
 <section id="event">
+<div id="modes"><button id="roads">Street</button><button id="square">Practice</button></div>
 <div class="eyebrow" id="level"></div>
 <div class="row"><strong id="stage"></strong>
 <button class="circle prev" id="prev" aria-label="Previous challenge"><svg><use href="#arrow"/></svg></button>
 <button class="circle" id="next" aria-label="Next challenge"><svg><use href="#arrow"/></svg></button></div>
 <p id="goal"></p>
-<button class="primary" id="start">Start drift <svg><use href="#forward"/></svg></button>
+<button class="primary" id="start"><span id="startText">Start drive</span><svg><use href="#forward"/></svg></button>
 </section>
 </main>
 <section id="garage">
@@ -65,6 +67,8 @@
 <div id="task"><div class="eyebrow" id="objective"></div>
 <div id="progress"></div><div class="bar"><i></i></div></div>
 <div id="clock"></div>
+<canvas id="map" width="300" height="300" aria-label="Circuit map"></canvas>
+<div id="nav"></div>
 <div id="points"><div class="eyebrow">DRIFT SCORE</div><strong id="score"></strong></div>
 <div id="call"></div>
 <div id="speed"><strong id="km"></strong><div class="eyebrow">KM/H</div><div id="gear"></div></div>

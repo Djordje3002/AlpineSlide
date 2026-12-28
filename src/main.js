@@ -1,3 +1,6 @@
+import {itineraries,route,wrap} from './routes.js'
+import {streetRun,driveStreet,recover} from './street.js'
+import {roadView,followRoad} from './roadview.js'
 import * as T from 'three'
 import {createCar} from './car.js'
 import {createDriver} from './drive.js'
@@ -21,7 +24,10 @@ try{
   choose('load','WebGL 2 is unavailable. Enable hardware acceleration and reload.')
   throw e
 }
-const sky=atmosphere(scene),village=createVillage(scene),festive=createFestive(scene),snow=createSnow(scene)
+const plaza=new T.Group(),holiday=new T.Group()
+scene.add(plaza,holiday)
+const sky=atmosphere(scene),village=createVillage(plaza),festive=createFestive(holiday),snow=createSnow(plaza)
+let road
 const zone=new T.Group()
 for(const r of [inner,outer]){
   for(const [width,opacity] of [[.57,.21],[.16,.97]]){
@@ -42,8 +48,11 @@ try{data=JSON.parse(localStorage.getItem(key))||{}}catch{}
 let records=Array.from(stages,(_,i)=>Number(data.scores?.[i])||0)
 let cleared=Array.from(stages,(_,i)=>!!data.cleared?.[i])
 let level=stages[data.level]?Number(data.level):0, carIndex=data.car===1?1:0, sound=data.sound!==false
+let street=data.mode!=='practice',course=itineraries[data.course]?Number(data.course):0
+const scores=itineraries.map((_,i)=>Number(data.streetScores?.[i])||0)
+const laps=itineraries.map((_,i)=>Number(data.fastest?.[i])||0)
 function save(){
-  try{localStorage.setItem(key,JSON.stringify({scores:records,cleared,level,car:carIndex,sound}))}catch{}
+  try{localStorage.setItem(key,JSON.stringify({scores:records,cleared,level,car:carIndex,sound,mode:street?"street":"practice",course,streetScores:scores,fastest:laps}))}catch{}
 }
 let car,run,state,angle=0,shake=0,time=0,acc=0,msgTime=0
 let keys={},touches=new Map()
@@ -60,6 +69,18 @@ function switchCar(){
   save()
 }
 function select(){
+  $('roads').setAttribute('aria-pressed',street)
+  $('square').setAttribute('aria-pressed',!street)
+  document.body.toggleAttribute('data-street',street)
+  choose('startText',street?'Start drive':'Start drift')
+  if(street){
+    const t=route(course)
+    choose('level','Street '+pad(course+1)+' / 03'+(laps[course]?'   ✓  '+laps[course].toFixed(2)+' s':''))
+    choose('stage',t.name)
+    choose('goal',(t.length/1000).toFixed(2)+' km  ·  Drift '+t.goal+(t.goal===1?' bend':' bends')+' and finish')
+    choose('best',fmt(scores[course]))
+    save();return
+  }
   const s=stages[level]
   choose('level','Challenge '+pad(level+1)+' / 05'+(cleared[level]?'   ✓ Cleared':''))
   choose('stage',s.name)
@@ -69,6 +90,8 @@ function select(){
 }
 function garage(){
   panel.close();clearKeys();state='menu';document.body.dataset.view='menu'
+  plaza.visible=true;holiday.position.set(0,0,0)
+  if(road)road.group.visible=false
   zone.visible=false;d.reset(4.3,14,.92);snow.reset()
   switchCar();select()
 }
@@ -79,7 +102,24 @@ function start(){
   panel.close();clearKeys();state='ready';document.body.dataset.view='play'
   audio.unlock();audio.sfx('go')
   garageCameraReset()
-  zone.visible=level===3
+  zone.visible=!street&&level===3
+  plaza.visible=!street
+  if(street){
+    if(road?.track.id!==course){
+      road?.dispose()
+      road=roadView(scene,route(course))
+    }
+    const track=road.track
+    road.group.visible=true
+    road.snow.reset()
+    const park=track.at(32,-12)
+    holiday.position.set(park.x,0,park.z)
+    run=streetRun(track)
+    d.reset(2.6,0,0);angle=shake=acc=0
+    choose('objective',track.name+'  ·  '+(track.length/1000).toFixed(2)+' km')
+    flash(('ontouchstart' in window?'Hold Gas. Tap Drift as you turn.':track.tip),3.1)
+    hud();return
+  }
   run=newRun(level);d.reset(0,22,0);snow.reset()
   angle=shake=acc=0
   choose('objective',run.stage.objective)
@@ -96,8 +136,25 @@ function overlay(kicker,title,content,cta,action,actions=true){
   $('retry').hidden=state==='finished'&&!run.won
   panel.showModal()
 }
+function finishStreet(){
+  const score=Math.floor(run.score)
+  const record=!laps[course]||run.time<laps[course]
+  scores[course]=Math.max(scores[course],score)
+  if(run.won&&record)laps[course]=run.time
+  save()
+  const more=course<itineraries.length-1
+  const body='<strong>'+run.time.toFixed(2)+' s</strong>'+fmt(score)+' drift pts · '+run.progress+' of '+run.track.turns.length+' bends'+
+    '<p>'+(run.won?(record?'Personal best lap':'Best lap · '+laps[course].toFixed(2)+' s'):'Try tapping the handbrake while steering into a bend.')+'</p>'
+  audio.sfx(run.won?'finish':'fail')
+  overlay(run.stage.name,run.won?'Street cleared':'Lap complete',body,run.won?(more?'Next street':'Back to garage'):'Try again',()=>{
+    if(run.won){if(!more)return garage();course++;select()}
+    start()
+  })
+  $('home').hidden=run.won&&!more
+}
 function finish(){
   state='finished'
+  if(street)return finishStreet()
   const score=Math.floor(run.score),best=score>records[level]
   records[level]=Math.max(score,records[level])
   cleared[level] ||=run.won
@@ -119,6 +176,9 @@ function pause(){
   overlay(run.stage.name,'Paused',run.stage.tip,'Resume',()=>{panel.close();state=last;audio.unlock()})
 }
 function instructions(){
+  if(street)return overlay('Winter Drift Club','Street driving',
+    '<p>Accelerate with <b>W</b>, brake or reverse with <b>S</b> and steer with <b>A / D</b>. Arrow keys work too.</p><p>Brake before a bend. Steer, tap <b>Space</b> and get back on the gas to slide. On mobile, use <b>Drift</b>.</p><p>Amber bends count once each. Finish a lap with enough drifts to set a best time. There’s no countdown.</p><p><b>F</b> resets the car (+2 s) · <b>R</b> restarts · <b>Esc</b> pauses</p>',
+    'Got it',()=>panel.close(),false)
   overlay('Winter Drift Club','How to drift',
   '<p>Hold <b>W</b> to accelerate and <b>A / D</b> to steer. Arrow keys work too. Use <b>S</b> to brake or reverse.</p><p>Tap <b>Space</b> for a tighter slide. On a phone, hold Gas and a direction together, then tap Drift.</p><p>Longer slides build a 4× multiplier. Avoid the tree and snowbanks. Beat the goal before time runs out.</p><p><b>Esc</b> pauses · <b>R</b> restarts</p>',
   'Got it',()=>panel.close(),false)
@@ -128,8 +188,15 @@ function soundIcon(){
   $('sound').setAttribute('aria-label',sound?'Mute sound':'Enable sound')
   $('sound').querySelector('use').setAttribute('href',sound?'#vol':'#mute')
 }
+$('roads').onclick=()=>{street=true;select()}
+$('square').onclick=()=>{street=false;select()}
+function resetCar(){
+  if(!street||state!=='running')return
+  recover(run,d);angle=d.yaw;road.snow.reset();flash('Back on the road  ·  +2 s',1.25)
+}
+$('reset').onclick=resetCar
 for(const dir of [-1,1]){
-  $(dir>0?'next':'prev').onclick=()=>{level=(level+dir+stages.length)%stages.length;select();audio.unlock();audio.sfx('select')}
+  $(dir>0?'next':'prev').onclick=()=>{if(street)course=(course+dir+itineraries.length)%itineraries.length;else level=(level+dir+stages.length)%stages.length;select();audio.unlock();audio.sfx('select')}
   $(dir>0?'carNext':'carPrev').onclick=()=>{carIndex=1-carIndex;switchCar();audio.unlock();audio.sfx('select')}
 }
 $('sound').onclick=()=>{sound=!sound;soundIcon();audio.unlock();audio.sfx('select');save()}
@@ -149,6 +216,7 @@ window.addEventListener('keydown',e=>{
   if(!e.repeat){
     if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause()}
     if(e.code==='KeyR')start()
+    if(e.code==='KeyF')resetCar()
   }
 })
 window.addEventListener('keyup',e=>{delete keys[e.code]})
@@ -171,7 +239,29 @@ function progressText(){
   if(level===2)return Math.min(5,run.progress)+' / 5'+(run.won?'':run.side===1?'  ·  Go left':run.side===-1?'  ·  Go right':'')
   return fmt(run.progress)+' / '+fmt(goal)
 }
+function streetHUD(){
+  const r=run.track
+  const next=r.turns.find(t=>t.end+3>run.along)
+  const delta=next?Math.max(0,next.s-run.along):r.length-run.along
+  const wrong=run.along< -8||Math.abs(wrap(d.yaw+d.slip+run.pos.h))>1.8
+  const direction=next?(next.k>0?'Right ↱':'↰ Left'):'Finish'
+  const active=next&&delta<7
+  $('nav').toggleAttribute('data-active',!!next&&delta<22&&!wrong)
+  const brakeNow=next&&delta<55&&d.speed>Math.sqrt(14.8*next.rad)+1.5
+  choose('nav',wrong?'Wrong way · Reset':brakeNow?direction+'  ·  Brake':active?direction+'  ·  Drift':direction+'   '+Math.max(0,Math.round(delta))+' m')
+  const pct=Math.min(100,Math.max(0,run.along/r.length*100))
+  const goals=run.progress>=r.goal?'✓ '+run.progress+' drifted':run.progress+'/'+r.goal+' drifted'
+  choose('progress',Math.floor(pct)+'%  ·  '+goals)
+  const bar=$('task').querySelector('i')
+  bar.style.width=pct+'%';bar.style.background=run.progress>=r.goal?'#72ffc8':''
+  choose('clock',pad(Math.floor(run.time/60))+':'+pad(Math.floor(run.time%60))+'.'+Math.floor(run.time*10)%10)
+  $('clock').style.color=''
+  choose('combo',run.chain>.12?run.multiplier+'×  ·  '+Math.round(Math.abs(d.slip)*180/Math.PI)+'°  ·  '+run.chain.toFixed(1)+' s':'')
+  road.drawMap($('map'),d)
+}
 function hud(){
+  if(street)streetHUD()
+  else{
   choose('progress',(run.won?'✓  ':'')+progressText())
   const bar=$('task').querySelector('i')
   bar.style.width=Math.min(100,100*run.progress/run.stage.goal)+'%'
@@ -179,9 +269,10 @@ function hud(){
   const t=Math.ceil(run.remaining)
   choose('clock',pad(Math.floor(t/60))+':'+pad(t%60))
   $('clock').style.color=t<=8?'#ff9b79':''
+  }
   choose('score',fmt(run.score));choose('km',String(Math.round(Math.abs(d.speed)*3.6)))
-  choose('gear',d.speed<-.1?'R':d.speed<.2?'N':d.speed>18?'3':d.speed>10?'2':'1')
-  choose('combo',run.chain>.2?run.multiplier+'×  ·  '+run.chain.toFixed(1)+' s'+(level===3&&run.zone?'  +':''):'')
+  choose('gear',d.speed<-.1?'R':d.speed<.2?'N':d.speed>31?'5':d.speed>24?'4':d.speed>18?'3':d.speed>10?'2':'1')
+  if(!street)choose('combo',run.chain>.2?run.multiplier+'×  ·  '+run.chain.toFixed(1)+' s'+(level===3&&run.zone?'  +':''):'')
   if(msgTime<=0)choose('call','')
 }
 function resize(){
@@ -203,6 +294,7 @@ function viewpoint(dt){
   }else{
     const goal=d.yaw+d.slip*.6
     angle+=Math.atan2(Math.sin(goal-angle),Math.cos(goal-angle))*(1-Math.exp(-dt*9))
+    if(street)return followRoad(camera,d,run,angle,portrait,shake*Math.sin(98*time))
     const s=Math.sin(angle),c=Math.cos(angle),v=Math.abs(d.speed)
     const dist=6.6+v*.049+(portrait?1:0)
     let x=d.x+dist*s,z=d.z+dist*c,r=Math.hypot(x,z)
@@ -238,7 +330,14 @@ function frame(now){
     acc+=dt;msgTime-=dt;shake*=Math.exp(-dt*9)
     while(acc>=1/120&&!run.done){
       const won=run.won,progress=run.progress
-      d.step(1/120,input,car.model);tick(run,d,1/120);acc-=1/120
+      acc-=1/120
+      if(street){
+        driveStreet(run,d,1/120,input,car.model)
+        if(d.impact>4){audio.sfx('hit');shake=.1;flash('Snowbank  ·  Steer away',1.1)}
+        if(progress<run.progress){flash('Drift  +250',1);audio.sfx('goal')}
+        continue
+      }
+      d.step(1/120,input,car.model);tick(run,d,1/120)
       if(d.impact>4){audio.sfx('hit');shake=.12;flash('Impact  ·  Chain reset',1)}
       if(run.won&&!won){audio.sfx('goal');flash('Goal reached  ·  Keep scoring!',2)}
       else if(level===2&&progress!==run.progress&&!run.won){audio.sfx('select');flash(run.side===1?'Switch left':'Switch right',1)}
@@ -251,8 +350,13 @@ function frame(now){
   audio.update(dt,d,input.gas,moving,car.model)
   car.group.position.set(d.x,0,d.z);car.group.rotation.y=d.yaw
   car.update(moving||state==='menu'?dt:0,d.speed,d.steer,braking,d.slip)
-  snow.update(moving?dt:0,d,car.model,braking)
-  viewpoint(dt);village(time);sky(time,canvas.height);festive(time,camera)
+  const streetActive=street&&state!=='menu'
+  const surface=streetActive?road.snow:snow
+  surface.update(moving?dt:0,d,car.model,braking)
+  viewpoint(dt)
+  if(streetActive)road.village(time,camera)
+  else village(time,camera)
+  sky(time,canvas.height,camera);festive(time,camera)
   renderer.render(scene,camera)
   $('load').hidden=true
   requestAnimationFrame(frame)

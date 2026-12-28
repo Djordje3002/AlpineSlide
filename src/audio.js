@@ -48,10 +48,10 @@ export function soundEngine(){
   function update(dt,d,gas,running,car){
     if(!ctx)return
     const v=Math.abs(d.speed)
-    const next=v>18?2:v>10?1:0
+    const next=v>31?4:v>24?3:v>18?2:v>10?1:0
     if(next>gear)shift=.16
     shift=Math.max(0,shift-dt);gear=next
-    rpm+=(Math.min(7200,880+(gas?940:0)+[382,230,177][gear]*v+Math.abs(d.slip)*1270)-rpm)*(1-Math.exp(-dt*9))
+    rpm+=(Math.min(7200,880+(gas?940:0)+[382,230,177,138,115][gear]*v+Math.abs(d.slip)*1270)-rpm)*(1-Math.exp(-dt*9))
     for(const [o,m] of tones)target(o.frequency,m*rpm*(car==='E30'?2:3)/60,.04)
     target(motor.gain,running?(shift?.07:gas?.49:.22):0)
     target(slide.gain,running?Math.min(1,v/9)*(.025+Math.abs(d.slip)*.46):0)

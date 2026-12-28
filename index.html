@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#101d3b">
+<title>Alpine Slide · Winter Drift Club</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="alpine.js"></script>
+</head>
+<body data-view="menu">
+<svg class="defs" xmlns="http://www.w3.org/2000/svg">
+<symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="vol" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v6m-5 0h10"/></symbol>
+<symbol id="question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9q0-2.4 2.7-2.4c3.3 0 3.6 3.9 1.1 4.9q-1.2.6-1.2 2m0 3v.3"/></symbol>
+<symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+<symbol id="forward" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-14 7 7-7 7" stroke-width="3"/></symbol>
+</svg>
+<canvas id="scene" aria-label="Snowy three dimensional drift arena"></canvas>
+<div class="shade"></div>
+<header>
+<div id="brand"><img src="mark.svg" alt="">WINTER DRIFT CLUB</div>
+<div id="record"><svg><use href="#trophy"/></svg><span>BEST</span> <b id="best">0</b></div>
+<button class="circle" id="sound" aria-label="Mute sound"><svg><use href="#vol"/></svg></button>
+<button class="circle" id="help" aria-label="How to play"><svg><use href="#question"/></svg></button>
+<button class="circle" id="pause" aria-label="Pause game"><svg><use href="#pauseIcon"/></svg></button>
+</header>
+<main id="menu">
+<h1 aria-label="Alpine Slide">
+<svg viewBox="0 0 394 166" aria-hidden="true">
+<g transform="translate(32 1) skewX(-11)" fill-rule="evenodd" fill="#fffaf0">
+<path d="M0 76 22 0H56L71 76H46L44 63H28L25 76ZM31 47H42L38 18Z"/>
+<path d="M76 0H100V57H130V76H76Z"/>
+<path d="M136 0H177Q198 0 198 20V34Q198 54 177 54H160V76H136ZM160 17V37H169Q175 37 175 31V23Q175 17 169 17Z"/>
+<path d="M204 0H228V76H204Z"/>
+<path d="M236 0H260L280 37V0H302V76H279L258 39V76H236Z"/>
+<path d="M310 0H365V18H334V29H361V46H334V58H365V76H310Z"/>
+<g transform="translate(0 83) scale(1.08 1)" fill="#ff5036">
+<path d="M2 52H26Q26 61 35 61Q44 61 44 55C44 43 3 53 3 24Q3 -1 35 -1Q66 -1 66 24H43Q43 15 34 15Q26 15 26 21C26 32 67 23 67 53Q67 78 34 78Q2 78 2 52"/>
+<path d="M73 0H97V57H127V76H73Z M133 0H157V76H133Z"/>
+<path d="M165 0H198Q231 0 231 32V44Q231 76 198 76H165ZM189 18V58H195Q207 58 207 44V32Q207 18 195 18Z"/>
+<path d="M238 0H293V18H262V29H289V46H262V58H293V76H238Z"/>
+<path d="M300 0H313V76H300Z" opacity=".8"/><path d="M319 0H329V76H319Z" opacity=".5"/><path d="M335 0H341V76H335Z" opacity=".3"/>
+</g></g></svg>
+</h1>
+<section id="event">
+<div class="eyebrow" id="level"></div>
+<div class="row"><strong id="stage"></strong>
+<button class="circle prev" id="prev" aria-label="Previous challenge"><svg><use href="#arrow"/></svg></button>
+<button class="circle" id="next" aria-label="Next challenge"><svg><use href="#arrow"/></svg></button></div>
+<p id="goal"></p>
+<button class="primary" id="start">Start drift <svg><use href="#forward"/></svg></button>
+</section>
+</main>
+<section id="garage">
+<button class="circle prev" aria-label="Previous car" id="carPrev"><svg><use href="#arrow"/></svg></button>
+<div><strong id="model">BMW M3</strong><div id="year" class="eyebrow"></div></div>
+<button class="circle" aria-label="Next car" id="carNext"><svg><use href="#arrow"/></svg></button>
+</section>
+<div id="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive <kbd>Space</kbd> Handbrake</div>
+<section id="hud">
+<div id="task"><div class="eyebrow" id="objective"></div>
+<div id="progress"></div><div class="bar"><i></i></div></div>
+<div id="clock"></div>
+<div id="points"><div class="eyebrow">DRIFT SCORE</div><strong id="score"></strong></div>
+<div id="call"></div>
+<div id="speed"><strong id="km"></strong><div class="eyebrow">KM/H</div><div id="gear"></div></div>
+<div id="combo"></div>
+<div id="touch">
+<div><button data-key="left" aria-label="Steer left" class="prev"><svg><use href="#arrow"/></svg></button>
+<button data-key="right" aria-label="Steer right"><svg><use href="#arrow"/></svg></button></div>
+<div><button data-key="handbrake">DRIFT</button><button data-key="brake">BRAKE</button><button data-key="gas">GAS</button></div>
+</div>
+</section>
+<dialog id="panel">
+<div class="eyebrow" id="kicker"></div><h2 id="heading"></h2>
+<div id="body"></div>
+<button id="continue" class="primary"></button>
+<div id="actions"><button id="retry">Retry</button><button id="home">Garage</button></div>
+</dialog>
+<div id="load">Preparing the village…</div>
+</body></html>

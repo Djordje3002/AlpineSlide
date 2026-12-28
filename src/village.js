@@ -1,0 +1,379 @@
+import * as THREE from 'three';
+
+// The shopfronts are painted once, so even the smallest balconies and
+// illuminated window frames fit in a handful of draw calls.
+function painting(w, h, paint) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  paint(canvas.getContext('2d'));
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+const shops = [
+  ['KONDITOREI', '#cca38a', '#842c30', '#523337'],
+  ['HOTEL  ALPINA', '#dde0d0', '#264c49', '#453234'],
+  ['CHALET  NOËL', '#a95f43', '#5f2830', '#362431'],
+  ['SKI  CLUB', '#809da7', '#23344a', '#412c32'],
+  ['CAFÉ  STELLA', '#dfba84', '#2f5248', '#583439'],
+  ['EDELWEISS', '#e4d6b8', '#873c41', '#483338'],
+];
+
+function facade(i) {
+  return painting(800, 640, c => {
+    const [name, wall, trim, wood] = shops[i];
+    function rect(x, y, w, h, color) {
+      c.fillStyle = color;
+      c.fillRect(x, y, w, h);
+    }
+    function lit(x, y, r, alpha) {
+      const halo = c.createRadialGradient(x, y, 0, x, y, r);
+      halo.addColorStop(0, 'rgba(255,175,69,' + alpha + ')');
+      halo.addColorStop(1, 'rgba(255,140,50,0)');
+      rect(x-r, y-r, 2*r, 2*r, halo);
+    }
+    rect(0, 0, 800, 640, wall);
+    rect(0, 0, 800, 285, i%2 ? wood : '#00000014');
+    for (let j = 0; j < 640; j+=15) {
+      rect(0, j, 800, 2, '#2d14232a');
+      rect(0, j+2, 800, 1, '#fcdbb423');
+    }
+    rect(0, 587, 800, 53, '#6e6266');
+    for (const x of [0, 770]) rect(x, 0, 30, 640, wood);
+    for (const y of [0, 275]) rect(0, y, 800, 28, wood);
+    function window(x, y, w, h, litRoom, door=false) {
+      if(litRoom) lit(x+w/2, y+h/2, w*1.45, .76);
+      rect(x-12, y-12, w+24, h+24, wood);
+      rect(x-6, y-6, w+12, h+12, '#b98258');
+      const glass = c.createLinearGradient(0, y, 0, y+h);
+      glass.addColorStop(0, litRoom ? '#f99141' : '#2d3144');
+      glass.addColorStop(.48, litRoom ? '#fff6a6' : '#4b5771');
+      glass.addColorStop(1, litRoom ? '#ffbf5b' : '#242435');
+      rect(x, y, w, h, glass);
+      if(litRoom) {
+        for(const side of [0, 1]) {
+          c.fillStyle = '#d75125a8';
+          c.beginPath();
+          c.moveTo(x+w*side, y);
+          c.lineTo(x+w*(side ? .68 : .32), y);
+          c.lineTo(x+w*(side ? .93 : .07), y+h*.72);
+          c.lineTo(x+w*(side ? .83 : .17), y+h);
+          c.lineTo(x+w*side, y+h);
+          c.fill();
+        }
+      }
+      const panes = w > 135 ? 3 : 2;
+      for(let k=1;k<panes;k++) rect(x+w*k/panes-3, y, 6, h, wood);
+      rect(x, y+h*.33, w, 6, wood);
+      if (!door) {
+        rect(x-21, y+h+8, w+42, 12, wood);
+        rect(x-22, y+h+4, w+44, 9, '#e0edff');
+      }
+    }
+    for (let j=0; j<3; j++) {
+      const x = 105+j*245;
+      for (const s of [-1, 1]) {
+        const sx = x+50+s*83-19;
+        rect(sx, 52, 38, 144, trim);
+        for(let k=0;k<11;k++) rect(sx+2, 57+k*12, 34, 3, '#210f2455');
+      }
+      window(x, 55, 100, 140, j!==(i*2)%5);
+    }
+    for (const x of [84, 524]) window(x, 366, 192, 174, true);
+    rect(330, 362, 140, 278, wood);
+    rect(339, 370, 122, 270, trim);
+    window(360, 394, 80, 120, true, true);
+    rect(440, 545, 9, 9, '#ffcf6a');
+    rect(160, 259, 480, 80, wood);
+    rect(166, 265, 468, 68, '#dfad63');
+    rect(169, 268, 462, 62, trim);
+    c.font = 'bold 40px Georgia,serif';
+    c.textAlign = 'center';
+    c.fillStyle = '#fff5bf';
+    c.fillText(name, 400, 314, 420);
+    lit(400, 325, 180, .26);
+    const shade = c.createLinearGradient(0,0,0,640);
+    shade.addColorStop(0, '#13193188');
+    shade.addColorStop(.14, '#13193100');
+    shade.addColorStop(.43, '#13193111');
+    shade.addColorStop(.44, '#13193177');
+    shade.addColorStop(.58, '#13193100');
+    shade.addColorStop(1, '#13193144');
+    rect(0, 0, 800, 640, shade);
+  });
+}
+
+function clockFace() {
+  return painting(384,384,c=>{
+    c.translate(192,192);
+    for(const [r,col] of [[192,'#20303b'], [178,'#ffc160'],[170,'#392933'],[160,'#fff1ab']]) {
+      c.beginPath();
+      c.arc(0,0,r,0,2*Math.PI);
+      c.fillStyle = col;
+      c.fill();
+    }
+    c.fillStyle='#412534';
+    for (let i=0;i<60;i++){
+      if(i%5===0) c.fillRect(-5,-152,10,35);
+      else c.fillRect(-2,-152,4,10);
+      c.rotate(Math.PI/30);
+    }
+    c.rotate(-.48);
+    c.fillRect(-7,-88,14,100);
+    c.rotate(.39);
+    c.fillRect(-5,-126,10,150);
+  });
+}
+
+export function createVillage(scene) {
+  let seed = 716;
+  function random() {
+    seed = Math.imul(seed, 1664525) + 1013904223 | 0;
+    return (seed>>>0)/4294967296;
+  }
+
+  const full = 2*Math.PI;
+  const lamps = [], hues = [], sizes = [];
+  const templates = {
+    box: new THREE.BoxGeometry(1,1,1),
+    pine: new THREE.ConeGeometry(1,1,8),
+    spire: new THREE.ConeGeometry(1,1,4),
+    pole: new THREE.CylinderGeometry(1,1,1,8),
+    bank: new THREE.IcosahedronGeometry(1,0),
+    ball: new THREE.IcosahedronGeometry(1,1),
+    disc: new THREE.CircleGeometry(1,48),
+    board: new THREE.PlaneGeometry(1,1),
+  };
+  const shape = new THREE.Shape();
+  shape.moveTo(-.5,0);
+  shape.lineTo(.5,0);
+  shape.lineTo(0,1);
+  shape.closePath();
+  templates.gable = new THREE.ExtrudeGeometry(shape, {depth:1,bevelEnabled:false}).translate(0,0,-.5);
+  const solid = new THREE.MeshLambertMaterial({flatShading:true});
+  const bright = new THREE.MeshBasicMaterial();
+  const fronts = shops.map((_,i) => new THREE.MeshBasicMaterial({map:facade(i)}));
+  const dial = new THREE.MeshBasicMaterial({map:clockFace()});
+  const spill = new THREE.MeshBasicMaterial({
+    map:painting(128,128,c=>{
+      const g=c.createRadialGradient(64,64,0,64,64,64);
+      g.addColorStop(0,'#ffae53bb');
+      g.addColorStop(.4,'#ff94274f');
+      g.addColorStop(1,'#ff5c0000');
+      c.fillStyle=g;
+      c.fillRect(0,0,128,128);
+    }), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending
+  });
+  const batches = new Map();
+  const world = new THREE.Matrix4(), dummy = new THREE.Object3D();
+  const pos = new THREE.Vector3();
+  const white = 0xe1efff, iron = 0x20303b;
+  function anchor(angle,radius) {
+    world.makeRotationY(angle);
+    world.setPosition(-Math.sin(angle)*radius,0,-Math.cos(angle)*radius);
+  }
+  function put(kind, color, x,y,z,w,h,d,rz=0,ry=0,rx=0,material=solid) {
+    const key=kind+material.id;
+    if(!batches.has(key)) batches.set(key,{geometry:templates[kind],material,items:[]});
+    dummy.position.set(x,y,z);
+    dummy.rotation.set(rx,ry,rz);
+    dummy.scale.set(w,h,d);
+    dummy.updateMatrix();
+    batches.get(key).items.push([dummy.matrix.clone().premultiply(world),color]);
+  }
+  function bulb(x,y,z,color,size) {
+    pos.set(x,y,z).applyMatrix4(world).toArray(lamps,lamps.length);
+    new THREE.Color(color).toArray(hues,hues.length);
+    sizes.push(size);
+  }
+  function pool(x,z,w,d) {
+    put('board',0xffffff,x,.035,z,w,d,1,0,0,-Math.PI/2,spill);
+  }
+  function tree(x,z,h) {
+    put('pole',0x413436,x,.15*h,z,.05*h,h*.3,.05*h);
+    const leaf = random()>.5 ? 0x1b4142 : 0x244251;
+    for(let k=0;k<4;k++) {
+      const r=h*(.235-k*.036);
+      const y=h*(.32+k*.158);
+      put('pine',leaf,x,y,z,r,h*.41,r,0,k*.49);
+      put('pine',white,x,y+h*.057,z,r*.92,h*.36,r*.92,0,k*.49);
+    }
+    put('bank',white,x,.09,z,h*.2,h*.085,h*.23);
+  }
+  function chalet(i) {
+    const id = (i*5+Math.floor(i/6))%shops.length;
+    const wood = shops[id][3], trim=shops[id][2];
+    const w=8.2+random()*2, h=6.6+random()*2.4, peak=w*(.27+random()*.18);
+    put('box', shops[id][1],0,h/2,-3.5,w,h,7);
+    put('board',0xffffff,0,h/2,.012,w,h,1,0,0,0,fronts[id]);
+    put('gable',wood,0,h,-3.5,w,peak,7);
+    // Broad eaves and a deep, continuous cap of fresh snow.
+    const pitch=Math.atan2(peak,w/2), half=w/2+.74;
+    for (const side of [-1,1]) {
+      const y=h+peak-half*.5*Math.tan(pitch);
+      for (const [rise,c,depth] of [[0,wood,.36],[.35,white,.38]]) {
+        put('box',c,side*half*.5,y+rise,-3,half/Math.cos(pitch)+.22,depth,8.6,-side*pitch);
+      }
+      for(let j=0;j<11;j++) {
+        const x=half*(j+.5)/11;
+        bulb(x*side,h+peak-x*Math.tan(pitch)-.12,1.34, j%3 ? 0xffd075 : i%2 ? 0xff5b46 : 0x72ffcc,.74);
+      }
+      // Small snow-covered striped awnings over the display windows.
+      const x=side*.275*w;
+      put('box',trim,x,h*.444,.45,.32*w,.13,1.12,0,0,.31);
+      put('box',white,x,h*.444+.13,.45,.33*w,.18,1.15,0,0,.31);
+      put('box',trim,x,h*.444-.25,.98,.32*w,.24,.08);
+      for (let j=0;j<4;j++) bulb(x+(j-1.5)*.073*w,h*.444-.41,1.03,0xffc56c,.9);
+      pool(x, .75, 5, 6);
+      for (let k=0;k<2;k++) for(let p=0;p<2;p++) {
+        const wy=h*(.25+k*.5),wz=-2-p*3;
+        put('box',wood,side*w*.5,wy,wz,.1,1.72,1.46);
+        put('box',0xffb765,side*(w*.5+.055),wy,wz,.03,1.46,1.18,0,0,0,bright);
+        put('box',wood,side*(w*.5+.08),wy,wz,.04,1.48,.09);
+      }
+    }
+    put('box',wood,0,h*.599,.42,w*.93,.22,1.1);
+    put('box',wood,0,h*.599+.86,.95,w*.93,.11,.12);
+    put('box',white,0,h*.599+.95,.95,w*.94,.12,.18);
+    for(let j=-8;j<=8;j++) put('box',wood,j*w*.055,h*.599+.46,.95,.13,.83,.11);
+    for(let j=-12;j<=12;j++){
+      const x=j*w*.0365, y=h*.599+.79-.34*Math.abs(Math.sin(j*Math.PI/6));
+      put('bank',0x164232,x,y,1.05,.29,.17,.14);
+      bulb(x,y,1.21,j%3===0?0xff4a39:0xffce6d,.85);
+    }
+    put('disc',0xffd580,0,h+peak*.35,.03,.52,.52,1,0,0,0,bright);
+    put('box',wood,0,h+peak*.35,.06,.08,1.08,.06);
+    put('box',wood,0,h+peak*.35,.06,1.08,.08,.06);
+    bulb(0,h+peak*.35,.12,0xffb153,3.8);
+    const chimney=(i%2?1:-1)*w*.28;
+    put('box',0x783f39,chimney,h+peak*.67,-4,.91,peak+.55,1.04);
+    put('box',white,chimney,h+peak*1.17+.31,-4,1.12,.23,1.25);
+  }
+  function church() {
+    put('box',0xe6c499,0,7,-3.1,6.2,14,6.2);
+    for(const side of [-1,1]){
+      put('box',0x915649,side*2.82,7,.06,.36,14,.32);
+      for(let i=0;i<2;i++) {
+        const x=side*(.66+1.1*i);
+        put('box',0x673b33,x,6.1,.04,.8,3.3,.12);
+        put('box',0xffbf58,x,6.1,.12,.51,2.98,.1,0,0,0,bright);
+      }
+    }
+    put('box',0x583132,0,1.65,.06,2.7,3.3,.18);
+    for(const y of [4,8.55,13.76]) {
+      put('box',0x5d3631,0,y-.12,-3.1,6.72,.38,6.72);
+      put('box',white,0,y+.17,-3.1,6.83,.23,6.83);
+    }
+    for(let k=0;k<4;k++){
+      const a=k*Math.PI/2;
+      put('disc',0xffffff,3.22*Math.sin(a),11.1,3.22*Math.cos(a)-3.1,1.99,1.99,1,0,a,0,dial);
+    }
+    put('spire',0x1f3a48,0,15.1,-3.1,5.55,3.12,5.55,0,Math.PI/4);
+    put('spire',white,0,15.49,-3.1,5.46,3.03,5.46,0,Math.PI/4);
+    put('box',0x5d3631,0,17,-3.1,3.48,3.4,3.48);
+    for (const x of [-.72,.72]) put('box',0xffcd72,x,17.13,-1.34,.76,1.8,.12,0,0,0,bright);
+    put('spire',0x274351,0,22.04,-3.1,3.59,7.65,3.59,0,Math.PI/4);
+    put('spire',white,0,22.57,-3.1,3.37,7.6,3.37,0,Math.PI/4);
+    put('pole',0xcb994b,0,26.57,-3.1,.11,2.23,.11);
+    put('ball',0xffd778,0,27.45,-3.1,.31,.31,.31,0,0,0,bright);
+    bulb(0,27.5,-3.1,0xffd979,4.3);
+    for(let j=-7;j<=7;j++) bulb(j*.49,14,.88,0xffbc52,1.05);
+    tree(-4.54,.32,9);
+    tree(4.48,.28,7.46);
+  }
+  const count = 24;
+  for(let i=0;i<count;i++) {
+    const angle=i*full/count;
+    anchor(angle,46.7+2.5*random());
+    if(i===1) church(); else chalet(i);
+    anchor(angle+Math.PI/count,46);
+    tree(0,0,5.8+random()*4.6);
+    tree(1.23,1,2.1+random()*2);
+    for(let j=0;j<4;j++){
+      anchor(angle+j*full/count/4,44.35+random()*.7);
+      put('ball',white,0,-.26,0,2.4,.55+random()*.37,1.34);
+    }
+
+    // Brass lanterns and a scalloped string of bulbs along the kerb.
+    anchor(angle+Math.PI/count,44.05);
+    put('pole',iron,0,1.92,0,.085,3.84,.085);
+    put('pole',iron,0,.52,0,.21,1.04,.21);
+    put('pole',iron,0,3.7,0,.34,.15,.34);
+    put('box',0xffdf8e,0,4.12,0,.47,.75,.47,0,0,0,bright);
+    for(const side of [-1,1]) put('box',iron,side*.24,4.12,.24,.05,.84,.05);
+    put('spire',iron,0,4.62,0,.58,.43,.58,0,Math.PI/4);
+    put('spire',white,0,4.75,0,.56,.43,.56,0,Math.PI/4);
+    bulb(0,4.1,.35,0xffb547,5.8);
+    pool(0,1.2,7.8,9);
+    for(let j=0;j<24;j++) {
+      const u=j/24;
+      anchor(angle+(u-.5)*full/count,44.04);
+      const y=3.66-3.7*u*(1-u);
+      if(j%2===0) put('box',iron,.24,y+.019*(2*u-1),0,.97,.038,.033,3.7*(2*u-1)/11.5);
+      bulb(0,y-.055,.06,[0xffc24b,0xffdc83,0xff614d,0x67ffde][j%4],1.25);
+    }
+  }
+  for(let j=0;j<132;j++){
+    anchor(full*j/132,57+random()*15);
+    tree(0,0,7+random()*10);
+  }
+  for(let j=0;j<29;j++){
+    anchor(full*(j+random()*.6)/29,95+random()*25);
+    const h=22+random()*24,w=22+random()*25;
+    const phase=random();
+    put('pine',0x526587,0,h*.4,0,w,h*1.2,w*.68,0,phase);
+    put('pine',0xb7cbea,0,h*.817,0,w*.34,h*.41,w*.237,0,phase);
+  }
+  const color = new THREE.Color();
+  for (const {geometry, material, items} of batches.values()) {
+    const mesh = new THREE.InstancedMesh(geometry,material,items.length);
+    items.forEach(([matrix,tint],i)=>{
+      mesh.setMatrixAt(i,matrix);
+      mesh.setColorAt(i,color.set(tint));
+    });
+    scene.add(mesh);
+  }
+  batches.clear();
+
+  // Single-pass point sprites keep the decorative lights visible in motion
+  // without a full-screen bloom pass. Depth testing hides occluded lights.
+  const lights = new THREE.BufferGeometry();
+  lights.setAttribute('position',new THREE.Float32BufferAttribute(lamps,3));
+  lights.setAttribute('hue',new THREE.Float32BufferAttribute(hues,3));
+  lights.setAttribute('size',new THREE.Float32BufferAttribute(sizes,1));
+  const material = new THREE.ShaderMaterial({
+    uniforms:{time:{value:0},pixels:{value:768}},
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    vertexShader:`
+      attribute float size;
+      attribute vec3 hue;
+      uniform float time, pixels;
+      varying vec3 tint;
+      void main(){
+        vec4 eye=modelViewMatrix*vec4(position,1.);
+        float d=max(.05,-eye.z);
+        gl_Position=projectionMatrix*eye;
+        gl_PointSize=clamp(.5*size*pixels*projectionMatrix[1][1]/d,2.,256.);
+        float twinkle=.84+.16*sin(time*2.2+position.x*8.+position.z*2.);
+        tint=hue*twinkle*exp(-.00013*d*d);
+      }`,
+    fragmentShader:`
+      varying vec3 tint;
+      void main(){
+        vec2 p=gl_PointCoord*2.-1.;
+        float r=dot(p,p);
+        float core=1.-smoothstep(.006,.022,r);
+        float halo=.48*exp(-6.*r)+.5*exp(-36.*r);
+        gl_FragColor=vec4(tint+core*.28, min(1.,halo+core));
+        #include <colorspace_fragment>
+      }`
+  });
+  const twinkle = new THREE.Points(lights,material);
+  twinkle.renderOrder=1;
+  twinkle.onBeforeRender=(renderer)=>{material.uniforms.pixels.value=renderer.domElement.height;};
+  scene.add(twinkle);
+  return t=>{material.uniforms.time.value=t;};
+}

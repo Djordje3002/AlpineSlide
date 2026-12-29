@@ -1,9 +1,12 @@
 import * as T from 'three'
+import {gatesFor} from './precision.js'
 
 export function buildStreet(track,kit){
-  const {world,put,bulb,chalet,church,pool,tree,random,iron,white,bright,painting}=kit
+  const {scene,world,put,bulb,chalet,church,pool,tree,random,iron,white,bright,painting}=kit
   const {width:w,length:L,at,junctions,turns,id}=track
   const pi=Math.PI
+  const gates=gatesFor(track)
+  const overhead=s=>s>65&&s<L-65&&gates.every(g=>Math.abs(g.s-s)>9)
   function place(s,u=0,angle=0){
     const p=at(s,u)
     world.makeRotationY(angle-p.h)
@@ -25,6 +28,124 @@ export function buildStreet(track,kit){
   const names=['MARKTPLATZ','SEESTRASSE','NORDPASS'].map(t=>sign(t))
   const finish=sign('ALPINE   /   SLIDE','#b52b29')
   const nearSide=(s,margin)=>junctions.some(j=>Math.abs(j-s)<margin)
+  const accent=[0xb12826,0x0c7379,0x254680][id]
+  const waterfront=(s,side)=>id===1&&side<0&&s>=324&&s<=600
+  const district=s=>s<125||s>L-110||((s+id*104)%530<[323,134,101][id])
+  const wood=0x56352c
+  const stallSign=sign('NOËL   ✦   NOËL','#88272c')
+  function market(s,side){
+    place(s,side*(w+5.3),-side*pi/2)
+    put('box',wood,0,.56,0,4.22,1.12,2.38)
+    put('box',wood,0,1.64,-1.06,4.22,1.18,.2)
+    put('box',0xe59643,0,1.68,-.94,3.79,.96,.06,0,0,0,bright)
+    put('box',0xb67f52,0,1.14,.84,4.45,.16,1.05)
+    for(const a of [-1,1]){
+      put('box',wood,a*1.95,1.82,.91,.15,1.68,.15)
+      put('box',0xf8d297,a*1.48,2.15,.87,.38,.42,.4,0,0,0,bright)
+      bulb(a*1.48,2.14,1.12,0xffb157,2.34)
+    }
+    for(let i=-5;i<=5;i++){
+      const x=i*.424
+      put('box',i%2?0xaa1f20:0xffe4bd,x,2.7,0,.429,.16,3.23,0,0,.14)
+      put('box',i%2?0xaa1f20:0xffe4bd,x,2.37,1.56,.429,.32,.14)
+      bulb(x,2.18,1.6,0xffce72,.87)
+      const tint=[0xea392b,0x26714d,0xf8ae3c][(i+5)%3]
+      put('box',tint,x*.78,1.34,.82,.23,.24,.24)
+      put('box',0xffd572,x*.78,1.34,.82,.06,.25,.25)
+    }
+    put('box',white,0,2.89,-.4,4.82,.15,2.5,0,0,.14)
+    put('board',0xffffff,0,2.77,1.66,2.55,.51,1,0,0,0,stallSign)
+    pool(0,1.6,6,6)
+    for(const a of [-1,1]){
+      tree(3.47*a,.16,3.7)
+      for(let j=0;j<10;j++)bulb(3.47*a+.67*Math.cos(j*2.6),.72+j*.18,.7,0xffc651,.73)
+    }
+  }
+  function snowman(s,side){
+    place(s,side*(w+3.22),-side*.68)
+    for(const [y,r] of [[.45,.53],[1.04,.39],[1.53,.31]])put('ball',white,0,y,0,r,r,r)
+    put('pole',0x19303c,0,1.81,0,.38,.055,.38)
+    put('pole',0x19303c,0,1.99,0,.24,.34,.24)
+    put('pole',accent,0,1.33,0,.335,.108,.335)
+    put('box',accent,.17,1.13,.364,.14,.45,.043,.17)
+    put('pine',0xff7523,0,1.51,.37,.066,.24,.066,0,0,pi/2)
+    for(const a of [-1,1]){
+      put('bank',iron,a*.11,1.61,.27,.036,.036,.036)
+      put('box',wood,a*.58,1.17,0,.68,.057,.055,.56*a)
+    }
+  }
+  // The glacial shoreline follows the outer radius of the western loop.
+  if(id===1){
+    const verts=[],uv=[],faces=[]
+    for(let i=0;i<=90;i++){
+      const s=330+3*i
+      for(const u of [-w-2,-w-90]){
+        const p=at(s,u)
+        verts.push(p.x,.013,p.z);uv.push(p.x/64,p.z/64)
+      }
+      const j=i*2
+      if(i)faces.push(j-2,j-1,j,j,j-1,j+1)
+    }
+    const ice=painting(512,512,c=>{
+      c.fillStyle='#2b526d';c.fillRect(0,0,512,512)
+      for(let j=0;j<1500;j++){
+        c.fillStyle=j%3?'#abf4ff2e':'#06153328'
+        c.fillRect(random()*512,random()*512,2+random()*23,random()*1.22)
+      }
+    })
+    ice.wrapS=ice.wrapT=T.RepeatWrapping
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    g.setIndex(faces)
+    scene.add(new T.Mesh(g,new T.MeshBasicMaterial({map:ice,side:T.DoubleSide})))
+    for(let s=332;s<601;s+=11){
+      place(s,-w-3)
+      put('box',wood,0,.69,0,.16,1.44,.16)
+      put('box',wood,0,1.19,0,.13,.13,14.2)
+      bulb(0,1.44,0,0xffb442,1.32)
+      place(s,-w-88)
+      put('ball',white,0,-.2,0,14,3+random()*6,22)
+      tree(3,0,13+random()*12)
+    }
+    for(const s of [364,446,552]){
+      place(s,-w-10)
+      put('box',0x8e5e42,0,.4,0,14,.33,2.6)
+      for(const x of [-6,0,6])for(const z of [-1.26,1.26]){
+        put('pole',wood,x,.83,z,.15,1.74,.15)
+        put('pole',white,x,1.73,z,.18,.09,.18)
+        bulb(x,1.84,z,0xffb955,1.7)
+      }
+      place(s,-w-27)
+      for(const [y,r,tint] of [[3.6,1.7,white],[6.6,1.71,accent],[9.6,1.72,white]])put('pole',tint,0,y,0,r,3,r)
+      put('pole',iron,0,11.24,0,2.15,.29,2.15)
+      put('pole',0xffcf73,0,12.04,0,1.29,1.36,1.29,0,0,0,bright)
+      put('bank',white,0,.27,0,9,2.52,8)
+      put('pine',accent,0,13.45,0,2.25,1.72,2.25)
+      for(let a=0;a<6;a++)bulb(Math.sin(a*pi/3)*1.36,12.04,Math.cos(a*pi/3)*1.36,0xffb450,4)
+    }
+  }
+  // Snow-covered granite, cable lift cabins and steel pylons above North Pass.
+  if(id===2){
+    for(const s of [184,482,762,1182,1518,1946,2290]){
+      if(!overhead(s))continue
+      place(s)
+      for(const side of [-1,1]){
+        const x=side*(w+7)
+        put('pole',iron,x,9,0,.31,18,.31)
+        put('box',iron,x,17.58,0,.56,.4,5.6)
+        bulb(x,18.08,0,0xf54529,1.88)
+        put('box',iron,0,17.54,side*2.28,2*(w+7),.069,.064)
+        const u=side*4.9,z=side*2.28
+        put('box',iron,u,16.56,z,.12,2.05,.13)
+        put('box',0xbd3023,u,14.41,z,3.1,2.4,2.46)
+        put('box',0x182e42,u,14.71,z,3.14,1.22,2.5)
+        put('box',white,u,15.65,z,3.32,.23,2.67)
+        for(const k of [-1,0,1])put('box',iron,u+k*1.45,14.71,z,.097,1.32,2.54)
+        bulb(u,13.2,z,0xefa547,2.4)
+      }
+    }
+  }
   // Cross streets are closed to traffic for the event.
   for(const [i,j] of junctions.entries()){
     for(const side of [-1,1]){
@@ -70,7 +191,7 @@ export function buildStreet(track,kit){
   }
   let number=0
   for(let s=0;s<L-4;s+=22){
-    const urban=s<125||s>L-110||((s+id*104)%530< (id?135:260))
+    const urban=district(s)
     if(nearSide(s,5.5))continue
     for(const side of [-1,1]){
       place(s,side*(w+1.7))
@@ -83,11 +204,11 @@ export function buildStreet(track,kit){
       bulb(-side*1.37,4.91,0,0xffb559,5.2)
       pool(-side*1.5,0,7.5,10)
       if(urban){
-        put('box',side===1?0xb92a24:0x0d5948,side*.51,3.87,0,.83,1.48,.046)
+        put('box',side===1?accent:0x0d5948,side*.51,3.87,0,.83,1.48,.046)
         for(let j=0;j<3;j++)put('box',0xffe09a,side*.51,3.92,.03,.55,.047,.04,j*pi/3,0,0,bright)
       }
     }
-    if(urban&&s>0){
+    if(urban&&overhead(s)){
       place(s)
       for(let k=-15;k<=15;k++){
         const x=(w+1.7)*k/15,y=4.12+1.04*(k/15)**2
@@ -97,14 +218,28 @@ export function buildStreet(track,kit){
     }
   }
   for(let s=0;s<L-9;s+=16){
-    const urban=s<125||s>L-110||((s+id*104)%530<(id?135:260))
+    const urban=district(s)
     for(const side of [-1,1]){
       const inner=at(s).k*side>0
       if(nearSide(s,11)||(side===-1&&s===32))continue
-      if(urban&&(!inner||s%32===0)){
+      if(waterfront(s,side))continue
+      if(id===2&&!urban&&!inner){
+        place(s,side*(w+18))
+        const h=10+random()*19
+        put('bank',0x54617a,0,1,0,13,h,19)
+        put('bank',white,0,h*.58,0,9.4,h*.51,14)
+        put('bank',0x414f65,-side*8,1.1,1,4.3,7,8)
+        put('bank',white,-side*8,6.24,1,3.88,2.2,6.9)
+      }
+      if(id===0&&((s%80===16&&side>0)||(s%96===64&&side<0))){
+        market(s,side)
+      }else if(urban&&(!inner||s%32===0)){
         place(s,side*(w+5+random()*1.6),-side*pi/2)
-        if((s===80&&side===1)||(s===576&&side===-1))church()
-        else chalet(number++%24)
+        if((s===48&&side===1)||(s===576&&side===-1))church()
+        else{
+          chalet(number++%24)
+          if((s/16+side)%4===0)snowman(s+3,side)
+        }
       }else{
         place(s,side*(w+6+random()*4))
         tree(0,0,4.7+random()*5)
@@ -123,7 +258,7 @@ export function buildStreet(track,kit){
     }
   }
   // A finish gantry over the timing line, visible on the return straight.
-  place(0)
+  place(-62)
   for(const side of [-1,1])put('box',iron,side*(w+.32),3.35,0,.32,6.7,.32)
   put('box',iron,0,6.04,0,2*w+1,1.42,.48)
   put('board',0xffffff,0,6.05,.25,7,1.36,1,0,0,0,finish)
@@ -131,7 +266,7 @@ export function buildStreet(track,kit){
   for(let j=-13;j<=13;j++)bulb(j*.54,5.26,.12,0xffcc71,1.15)
   for(let j=0;j<96;j++){
     const a=j*2*pi/96
-    world.makeRotationY(a);world.setPosition(115+Math.sin(a)*510,0,-95+Math.cos(a)*510)
+    world.makeRotationY(a);world.setPosition(115+Math.sin(a)*675,0,-95+Math.cos(a)*675)
     const h=82+random()*73
     put('pine',0x52658b,0,h*.44,0,80,h*1.13,94)
     put('pine',0xe8eeff,0,h*.83,0,27,h*.4,32)

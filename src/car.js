@@ -79,15 +79,104 @@ function numberPlate(parent,sedan,z){
   plate.position.set(0,.572,z); parent.add(plate);
 }
 
+// A shared low-resolution reflection probe. Cool sky, silhouetted pines
+// and scattered chalet windows move across the paint as the car turns.
+let winterMap
+function reflectionProbe(){
+  if(winterMap)return winterMap;
+  const faces=[];
+  for(let f=0;f<6;f++){
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=128;
+    const c=canvas.getContext('2d');
+    const sky=c.createLinearGradient(0,0,0,128);
+    sky.addColorStop(0,'#6a88b1');
+    sky.addColorStop(.31,'#cbdfff');
+    sky.addColorStop(.45,'#ffe4c9');
+    sky.addColorStop(.48,'#223557');
+    sky.addColorStop(.69,'#738da8');
+    sky.addColorStop(1,'#46506a');
+    c.fillStyle=f===2?'#718ebc':f===3?'#46506a':sky;
+    c.fillRect(0,0,128,128);
+    if(f!==2&&f!==3)for(let x=0;x<128;x+=16){
+      const h=33+Math.round(13*Math.cos(.6*x+f*9));
+      c.fillStyle='#1b2e4b';c.fillRect(x,h,16,70-h);
+      c.fillStyle='#e0efff';c.fillRect(x,h,16,2);
+      c.fillStyle='#ffd18a';
+      for(let y=h+6;y<62;y+=8)for(let i=2;i<16;i+=5)c.fillRect(x+i,y,3,4);
+      c.fillStyle='#fff3ba';c.fillRect(x+4,62,2,11);
+    }
+    faces.push(canvas);
+  }
+  winterMap=new THREE.CubeTexture(faces);
+  winterMap.colorSpace=THREE.SRGBColorSpace;
+  winterMap.needsUpdate=true;
+  return winterMap;
+}
+
+// One group of additive billboards per car. They fade out edge-on and
+// behind the chassis so the headlights can't show through to the rear.
+function lensBloom(body,L,sedan){
+  const points=[],colors=[],kinds=[];
+  function point(x,y,z,color,kind){
+    points.push(x,y,z);colors.push(...new THREE.Color(color).toArray());kinds.push(kind);
+  }
+  for(const s of [-1,1]){
+    for(const x of [.437,.677])point(x*s,.615,-L-.085,0xffd088,-1);
+    const x=sedan?.552:.579;
+    for(let i=-1;i<=1;i++)point((x+i*.142)*s,.574,L+.088,0xff2011,1);
+  }
+  point(0,.889,sedan?1.62:1.55,0xff2212,2);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setAttribute('kind',new THREE.Float32BufferAttribute(kinds,1));
+  const uniforms={pixels:{value:720},brake:{value:0}};
+  const mat=new THREE.ShaderMaterial({
+    uniforms,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    vertexShader:`
+      attribute float kind;
+      uniform float pixels,brake;
+      varying vec3 tint;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        vec3 axis=normalize(modelViewMatrix[2].xyz)*sign(kind);
+        float facing=smoothstep(.03,.48,dot(normalize(-p.xyz),axis));
+        float power=kind<0.?.73:(kind>1.?brake*.77:.22+brake*.53);
+        tint=power*facing*color;
+        p.z+=.064;
+        gl_Position=projectionMatrix*p;
+        float size=kind<0.?1.05:(kind>1.?.52:.62+.29*brake);
+        gl_PointSize=clamp(size*.5*pixels*projectionMatrix[1][1]/max(.3,-p.z),1.,225.);
+      }`,
+    fragmentShader:`
+      varying vec3 tint;
+      void main(){
+        vec2 p=2.*gl_PointCoord-1.;
+        float r=length(p*vec2(.87,1.27));
+        float glow=exp(-4.9*r)+.35*exp(-30.*abs(p.y)-3.*abs(p.x));
+        gl_FragColor=vec4(tint,glow*(1.-smoothstep(.69,1.,length(p))));
+      }`
+  });
+  const halos=new THREE.Points(geo,mat);
+  halos.onBeforeRender=r=>{uniforms.pixels.value=r.domElement.height;};
+  halos.renderOrder=2;body.add(halos);
+  return uniforms.brake;
+}
+
 export function createCar(model='E30',color='#c02726'){
   const sedan = model==='E34', L = sedan?2.32:2.14, axle=sedan?1.39:1.28;
   const group=new THREE.Group(), body=new THREE.Group();
   group.add(body);
   const {use,tri,quad,box,rod,line,mesh}=builder();
-  const metal=finishes(), lamps=finishes(), brakeLights=finishes(), rim=finishes();
+  const metal=finishes(), windows=finishes(), lamps=finishes(), brakeLights=finishes(), rim=finishes();
   const paint=new THREE.Color(color), highlight=paint.clone().lerp(new THREE.Color(0xf0f5ff),.17),
         shade=paint.clone().multiplyScalar(.53);
-  const lit=new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,specular:0x404857,shininess:40});
+  const lit=new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,specular:0x596578,shininess:64});
+  const enamel=lit.clone();
+  enamel.envMap=reflectionProbe();enamel.combine=THREE.AddOperation;enamel.reflectivity=.086;
+  const glazing=enamel.clone();glazing.reflectivity=.33;glazing.shininess=102;
+  const stopGlow=lensBloom(body,L,sedan);
   const glowing=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false});
   const brakeMat=glowing.clone();
   use(metal);
@@ -164,9 +253,11 @@ export function createCar(model='E30',color='#c02726'){
     const p=poly([[front+.071,.04],[crownFront+.012,.965],[crownRear-.075,.965],[rear-.252,.25],[rear-.42,.04]],black,.01);
     line(chrome,[...p,p[0]],.009);
     const split=sedan?.24:.464;
+    use(windows);
     poly([[front+.16,.112],[crownFront+.042,.898],[split,.898],[split,.112]],glassLow,.014);
     poly([[split+.076,.112],[split+.076,.898],[crownRear-.123,.898],[rear-.34,.267],[rear-.44,.112]],glassLow,.014);
     poly([[front+.4,.17],[crownFront+.048,.892],[crownFront+.212,.892],[front+.558,.17]],glassHigh,.02);
+    use(metal);
     line(black,[[.848*s,belt(front),front],[.848*s,belt(rear),rear]],.013);
     line(highlight,[[.688*s,H-.027,crownFront],[.688*s,H-.027,crownRear]],.012);
   }
@@ -177,8 +268,10 @@ export function createCar(model='E30',color='#c02726'){
     const pane=(col,w,t0,t1,h)=>quad(col,at(-w,t0,h),at(w,t0,h),at(w,t1,h),at(-w,t1,h));
     pane(paint,1,0,1,0);
     pane(black,.941,.028,1,.005);
+    use(windows);
     pane(glassLow,.904,.077,.942,.01);
     pane(glassHigh,.904,.739,.942,.011);
+    use(metal);
     for(const s of sides)line(chrome,[at(s*.94,.03,.01),at(s*.94,.99,.01)],.008);
     if(end>0){
       for(let i=0;i<9;i++)line(0x465065,[at(-.879,.13+i*.084,.015),at(.879,.13+i*.084,.015)],.0023,3);
@@ -249,7 +342,24 @@ export function createCar(model='E30',color='#c02726'){
     quad([0x56c2fc,0x3847cc,0xe12736][i],[x,.732,L+.009],[x+.022,.732,L+.009],
        [x+.041,.774,L+.009],[x+.019,.774,L+.009]);
   }
-  box(chrome,.633,.753,L+.01,.075,.032,.011);
+  // Raised metal trunk lettering, rubber weather strip and lid seams.
+  const badge=(pts)=>line(chrome,pts.map(([x,y])=>[x,.732+y,L+.012]),.005,6);
+  badge([[.604,0],[.611,.041],[.625,.016],[.645,.041],[.638,0]]);
+  badge(sedan?[[.689,.041],[.661,.041],[.658,.022],[.685,.022],[.682,0],[.654,0]]
+             :[[.661,.041],[.689,.041],[.682,0],[.654,0]]);
+  if(!sedan)badge([[.663,.021],[.686,.021]]);
+  for(const s of sides){
+    line(shade,[[s*.754,belt(rear)+.004,rear],[s*.773,belt(L)+.004,L-.044],[s*.736,.828,L+.003]],.004);
+    box(black,s*.219,.697,L+.023,.084,.027,.028);
+    use(lamps);box(0xffefb1,s*.219,.683,L+.025,.066,.008,.018);use(metal);
+    box(shade,s*.62,.255,L+.047,.244,.041,.008);
+    for(let k=0;k<4;k++)box(black,s*(.55+k*.051),.252,L+.052,.028,.027,.008);
+    box(0x5c0b15,s*.716,.336,L+.052,.161,.048,.012);
+    use(lamps);box(0xea3527,s*.716,.336,L+.059,.143,.024,.008);use(metal);
+  }
+  box(shade,0,.811,L+.001,1.481,.009,.006);
+  box(steel,0,.202,L+.045,.452,.013,.009);
+  for(let j=-2;j<=2;j++)box(black,.103*j,.161,L+.028,.019,.078,.114);
   box(black,0,.576,L+.008,.576,.158,.04);
   box(shade,0,.679,L+.011,.43,.034,.053);
   numberPlate(body,sedan,L+.03);
@@ -265,7 +375,8 @@ export function createCar(model='E30',color='#c02726'){
     box(snow,(i%2?1:-1)*(.48+.16*fract(i*3.16)),H+.008,z,.018+.055*fract(i),.009,.046);
     if(i<20)box(snow,(i%2?1:-1)*.73*fract(i*1.28),belt(rear)+.012,rear+.028,.043,.013,.019+.032*fract(i));
   }
-  mesh(body,metal,lit);
+  mesh(body,metal,enamel);
+  mesh(body,windows,glazing);
   mesh(body,lamps,glowing);
   mesh(body,brakeLights,brakeMat);
 
@@ -293,6 +404,10 @@ export function createCar(model='E30',color='#c02726'){
   disc(chrome,.084,.152,.171);
   disc(black,.043,.171,.175);
   disc(blue,.029,.175,.177);
+  for(let j=0;j<5;j++){
+    const a=j*Math.PI*.4;
+    rod(black,polar(a,.062,.171),polar(a,.062,.18),.009,6);
+  }
   const wheels=[];
   for(const s of sides)for(const end of sides){
     const hub=new THREE.Group();
@@ -303,16 +418,38 @@ export function createCar(model='E30',color='#c02726'){
     if(wheels.length)hub.add(wheel);
     wheels.push({hub,wheel,front:end===-1});
   }
-  function update(dt,speed,steer,brake,slip){
-    const f=1-Math.exp(-10*dt);
+  let roll=0, pitch=0, rollVel=0, pitchVel=0, bob=0, bobVel=0;
+  let distance=0,lastSpeed=0;
+  const clamp=THREE.MathUtils.clamp;
+  function update(dt,speed,steer,brake,slip,driver){
+    const v=Math.abs(speed);
+    distance+=speed*dt;
     for(const {hub,wheel,front} of wheels){
       wheel.rotation.x-=speed*dt/.337;
-      if(front)hub.rotation.y=-steer*.468;
+      if(front)hub.rotation.y=-steer*(.43-.15*clamp(v/27,0,1))+slip*.28;
     }
-    brakeMat.color.setScalar(brake?2.6:.83);
-    const roll=THREE.MathUtils.clamp((steer*.021+slip*.037)*Math.abs(speed)/14,-.042,.042);
-    body.rotation.z+=(roll-body.rotation.z)*f;
-    body.rotation.x+=((brake&&speed>1?-.026:0)-body.rotation.x)*f;
+    brakeMat.color.setRGB(brake?2.7:.84,brake?2.1:.68,brake?1.8:.61);
+    stopGlow.value=brake?1:0;
+    const accel=driver?.accel??(dt>0?(speed-lastSpeed)/dt:0);
+    const lateral=driver?.lateral??((steer*7+slip*12)*v/14);
+    const moving=clamp(v/5,0,1);
+    const rollGoal=clamp(lateral*.0024-(driver?.yawRate||0)*.002,-.042,.042)*moving;
+    const pitchGoal=clamp(accel*.00165,-.024,.016);
+    const road=moving*(.004*Math.sin(distance*1.87)+.006*Math.sin(distance*.76));
+    // Damped sprung body, fixed contact patches. Substeps keep landings
+    // well behaved at mobile frame rates and after a brief frame stall.
+    for(let left=Math.min(dt,.1);left>0;){
+      const h=Math.min(1/120,left);left-=h;
+      rollVel+=h*(155*(rollGoal-roll)-16*rollVel);
+      pitchVel+=h*(191*(pitchGoal-pitch)-18.3*pitchVel);
+      bobVel+=h*(358*(road-bob)-21*bobVel);
+      roll+=h*rollVel;pitch+=h*pitchVel;bob+=h*bobVel;
+    }
+    const clearance=Math.max(1,(Math.abs(roll)*.92+Math.abs(pitch)*axle)/.05);
+    body.rotation.z=roll/clearance;
+    body.rotation.x=pitch/clearance;
+    body.position.set(.55*roll,bob,-.55*pitch);
+    lastSpeed=speed;
   }
   update(0,0,0,false,0);
   return {group,update};

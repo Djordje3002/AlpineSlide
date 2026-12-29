@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#101d3b">
 <title>Alpine Slide · Winter Drift Club</title>
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css?v=2">
-<script defer src="alpine.js?v=2"></script>
+<link rel="stylesheet" href="style.css?v=3">
+<script defer src="alpine.js?v=3"></script>
 </head>
 <body data-view="menu">
 <svg class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -69,6 +69,8 @@
 <div id="clock"></div>
 <canvas id="map" width="300" height="300" aria-label="Circuit map"></canvas>
 <div id="nav"></div>
+<button id="rewind" hidden>Retry gate <kbd>G</kbd></button>
+<div id="angleMeter" hidden><div id="angleText"></div><div class="meter"><span></span><i></i></div></div>
 <div id="points"><div class="eyebrow">DRIFT SCORE</div><strong id="score"></strong></div>
 <div id="call"></div>
 <div id="speed"><strong id="km"></strong><div class="eyebrow">KM/H</div><div id="gear"></div></div>

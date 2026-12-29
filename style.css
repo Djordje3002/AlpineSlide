@@ -158,3 +158,41 @@ body:not([data-street]) :is(#map,#nav,#reset),[data-view=menu] #reset{display:no
 #event p{font-size:12px}
 #event .primary{margin-top:10px;height:43px}
 }
+/* Precision gates and the parking approach */
+#rewind{position:absolute;pointer-events:auto;right:3vw;top:calc(3vh + 58px);padding:9px 14px;gap:9px;background:#0b182fdf;color:#fff1dc;border-radius:14px;border:1px solid #ffffff60;font-size:13px}
+#rewind kbd{font-size:10px;min-width:20px;padding:2px}
+#angleMeter{position:absolute;bottom:8%;left:50%;transform:translateX(-50%);width:clamp(220px,21vw,320px);border:1px solid #fff3;border-radius:14px;background:#07162dda;padding:10px 18px 14px;text-align:center}
+#angleText{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.meter{height:7px;position:relative;border-radius:5px;background:#78849580;margin-top:9px}
+.meter span{background:#fbb94c;position:absolute;top:0;bottom:0;left:30%;width:52%;border-radius:3px}
+.meter i{position:absolute;width:4px;height:15px;top:-4px;left:0;border-radius:3px;background:white;box-shadow:0 0 6px #fff}
+#angleMeter.parking .meter span{left:0;background:#64f9d2}
+#angleMeter.parking .meter i{display:none}
+#angleMeter:not([hidden])~#combo{display:none}
+#nav[data-park]{color:#9effec;background:#092c3de0}
+#call[data-reward]{color:#ffdc76;box-shadow:0 0 25px #ffbc3844}
+#body .result{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}
+.result b{border-radius:10px;padding:8px 4px;background:#fff1;font-size:12px}
+.result em{display:block;font-size:20px;font-weight:800;color:#ffcf82}
+@media(pointer:coarse),(max-width:760px){
+#angleMeter{bottom:calc(102px + 5vh);width:200px}
+#rewind kbd{display:none}
+}
+@media(max-aspect-ratio:4/5){
+#rewind{top:calc(3vh + 52px);font-size:11px;padding:7px 10px}
+#angleMeter{bottom:calc(110px + 9vh);width:186px;padding:6px 12px 10px}
+#angleText{font-size:11px}
+#nav{max-width:78%;font-size:12px}
+[data-street] #call{font-size:12px;max-width:80%}
+}
+@media(max-height:620px) and (min-aspect-ratio:4/5){
+#rewind{top:calc(3vh + 46px);font-size:11px;padding:7px 10px}
+#angleMeter{bottom:5%;width:170px;padding:5px 11px 8px}
+#angleText{font-size:10px}
+.meter{height:5px;margin-top:6px}
+.meter i{height:12px}
+}
+@media(max-height:500px) and (max-width:685px){
+#angleMeter{width:140px}
+#touch button{width:53px}
+}

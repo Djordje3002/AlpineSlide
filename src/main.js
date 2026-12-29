@@ -1,5 +1,5 @@
 import {itineraries,route,wrap} from './routes.js'
-import {streetRun,driveStreet,recover} from './street.js'
+import {newTour,stepTour,needed,retry,HOLD,bay,gatesFor} from './precision.js'
 import {roadView,followRoad} from './roadview.js'
 import * as T from 'three'
 import {createCar} from './car.js'
@@ -49,10 +49,10 @@ let records=Array.from(stages,(_,i)=>Number(data.scores?.[i])||0)
 let cleared=Array.from(stages,(_,i)=>!!data.cleared?.[i])
 let level=stages[data.level]?Number(data.level):0, carIndex=data.car===1?1:0, sound=data.sound!==false
 let street=data.mode!=='practice',course=itineraries[data.course]?Number(data.course):0
-const scores=itineraries.map((_,i)=>Number(data.streetScores?.[i])||0)
-const laps=itineraries.map((_,i)=>Number(data.fastest?.[i])||0)
+const scores=itineraries.map((_,i)=>Number(data.gateScores?.[i])||0)
+const laps=itineraries.map((_,i)=>Number(data.parkTimes?.[i])||0)
 function save(){
-  try{localStorage.setItem(key,JSON.stringify({scores:records,cleared,level,car:carIndex,sound,mode:street?"street":"practice",course,streetScores:scores,fastest:laps}))}catch{}
+  try{localStorage.setItem(key,JSON.stringify({...data,scores:records,cleared,level,car:carIndex,sound,mode:street?"street":"practice",course,gateScores:scores,parkTimes:laps}))}catch{}
 }
 let car,run,state,angle=0,shake=0,time=0,acc=0,msgTime=0
 let keys={},touches=new Map()
@@ -77,7 +77,7 @@ function select(){
     const t=route(course)
     choose('level','Street '+pad(course+1)+' / 03'+(laps[course]?'   ✓  '+laps[course].toFixed(2)+' s':''))
     choose('stage',t.name)
-    choose('goal',(t.length/1000).toFixed(2)+' km  ·  Drift '+t.goal+(t.goal===1?' bend':' bends')+' and finish')
+    choose('goal',(t.length/1000).toFixed(2)+' km  ·  '+t.turns.length+' turns  ·  '+gatesFor(t).length+' drift gates  ·  Park')
     choose('best',fmt(scores[course]))
     save();return
   }
@@ -95,11 +95,14 @@ function garage(){
   zone.visible=false;d.reset(4.3,14,.92);snow.reset()
   switchCar();select()
 }
-function flash(message,seconds=2){
+function flash(message,seconds=2,reward=false){
+  $('call').toggleAttribute('data-reward',reward)
   choose('call',message);msgTime=seconds
 }
 function start(){
   panel.close();clearKeys();state='ready';document.body.dataset.view='play'
+  $('rewind').hidden=$('angleMeter').hidden=true
+  d.accel=d.lateral=d.yawRate=0
   audio.unlock();audio.sfx('go')
   garageCameraReset()
   zone.visible=!street&&level===3
@@ -114,10 +117,10 @@ function start(){
     road.snow.reset()
     const park=track.at(32,-12)
     holiday.position.set(park.x,0,park.z)
-    run=streetRun(track)
-    d.reset(2.6,0,0);angle=shake=acc=0
+    run=newTour(track)
+    d.reset(2.6,0,0);run.pos=track.locate(d.x,d.z,0);angle=shake=acc=0
     choose('objective',track.name+'  ·  '+(track.length/1000).toFixed(2)+' km')
-    flash(('ontouchstart' in window?'Hold Gas. Tap Drift as you turn.':track.tip),3.1)
+    flash('Slide through '+run.target+(run.target===1?' gate':' gates')+' · Park in the blue bay',3.4)
     hud();return
   }
   run=newRun(level);d.reset(0,22,0);snow.reset()
@@ -143,10 +146,12 @@ function finishStreet(){
   if(run.won&&record)laps[course]=run.time
   save()
   const more=course<itineraries.length-1
-  const body='<strong>'+run.time.toFixed(2)+' s</strong>'+fmt(score)+' drift pts · '+run.progress+' of '+run.track.turns.length+' bends'+
-    '<p>'+(run.won?(record?'Personal best lap':'Best lap · '+laps[course].toFixed(2)+' s'):'Try tapping the handbrake while steering into a bend.')+'</p>'
+  const body='<strong>'+fmt(score)+' pts</strong><div class="result"><b><em>'+run.hits+'/'+run.gates.length+
+    '</em>Gates</b><b><em>'+run.perfect+'</em>Perfect</b><b><em>'+run.parkingQuality+'%</em>Parking</b></div>'+
+    (run.stunt?'Slide parking bonus +1,500<br>':'')+run.time.toFixed(2)+' s · '+
+    (run.won?(record?'Personal best':'Best '+laps[course].toFixed(2)+' s'):'Drift through '+run.target+' to qualify')
   audio.sfx(run.won?'finish':'fail')
-  overlay(run.stage.name,run.won?'Street cleared':'Lap complete',body,run.won?(more?'Next street':'Back to garage'):'Try again',()=>{
+  overlay(run.stage.name,run.won?(run.perfect===run.gates.length?'Perfect run':'Street cleared'):'Parked',body,run.won?(more?'Next street':'Back to garage'):'Try again',()=>{
     if(run.won){if(!more)return garage();course++;select()}
     start()
   })
@@ -173,11 +178,11 @@ function pause(){
   if(!['running','ready'].includes(state))return
   const last=state
   state='paused';audio.update(0,d,false,false,car.model);$('home').hidden=false
-  overlay(run.stage.name,'Paused',run.stage.tip,'Resume',()=>{panel.close();state=last;audio.unlock()})
+  overlay(run.stage.name,'Paused',street?'Drift through '+run.target+' of '+run.gates.length+' gates, then stop in the blue bay.':run.stage.tip,'Resume',()=>{panel.close();state=last;audio.unlock()})
 }
 function instructions(){
   if(street)return overlay('Winter Drift Club','Street driving',
-    '<p>Accelerate with <b>W</b>, brake or reverse with <b>S</b> and steer with <b>A / D</b>. Arrow keys work too.</p><p>Brake before a bend. Steer, tap <b>Space</b> and get back on the gas to slide. On mobile, use <b>Drift</b>.</p><p>Amber bends count once each. Finish a lap with enough drifts to set a best time. There’s no countdown.</p><p><b>F</b> resets the car (+2 s) · <b>R</b> restarts · <b>Esc</b> pauses</p>',
+    '<p>Use <b>WASD</b> or arrows. Brake before a turn, steer in and tap <b>Space</b> or <b>Drift</b> to slide.</p><p>Pass between the gold poles at 10° or more. For <b>Perfect</b>, stay centered at 18–49° above 40 km/h. Chain gates for bonus points.</p><p>At the end, align the whole car in the blue bay and hold the handbrake. Slide into place for a bonus.</p><p><b>G</b> retries a missed gate · <b>F</b> resets the car · <b>R</b> restarts · <b>Esc</b> pauses</p>',
     'Got it',()=>panel.close(),false)
   overlay('Winter Drift Club','How to drift',
   '<p>Hold <b>W</b> to accelerate and <b>A / D</b> to steer. Arrow keys work too. Use <b>S</b> to brake or reverse.</p><p>Tap <b>Space</b> for a tighter slide. On a phone, hold Gas and a direction together, then tap Drift.</p><p>Longer slides build a 4× multiplier. Avoid the tree and snowbanks. Beat the goal before time runs out.</p><p><b>Esc</b> pauses · <b>R</b> restarts</p>',
@@ -192,9 +197,14 @@ $('roads').onclick=()=>{street=true;select()}
 $('square').onclick=()=>{street=false;select()}
 function resetCar(){
   if(!street||state!=='running')return
-  recover(run,d);angle=d.yaw;road.snow.reset();flash('Back on the road  ·  +2 s',1.25)
+  retry(run,d);angle=d.yaw;road.snow.reset();flash('Reset  ·  +2 s',1.25)
 }
 $('reset').onclick=resetCar
+function retryGate(){
+  if(!street||state!=='running'||!run.missed)return
+  retry(run,d,run.missed);angle=d.yaw;road.snow.reset();flash('Retry gate  ·  +2 s',1.25)
+}
+$('rewind').onclick=retryGate
 for(const dir of [-1,1]){
   $(dir>0?'next':'prev').onclick=()=>{if(street)course=(course+dir+itineraries.length)%itineraries.length;else level=(level+dir+stages.length)%stages.length;select();audio.unlock();audio.sfx('select')}
   $(dir>0?'carNext':'carPrev').onclick=()=>{carIndex=1-carIndex;switchCar();audio.unlock();audio.sfx('select')}
@@ -217,6 +227,7 @@ window.addEventListener('keydown',e=>{
     if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause()}
     if(e.code==='KeyR')start()
     if(e.code==='KeyF')resetCar()
+    if(e.code==='KeyG')retryGate()
   }
 })
 window.addEventListener('keyup',e=>{delete keys[e.code]})
@@ -244,20 +255,50 @@ function streetHUD(){
   const next=r.turns.find(t=>t.end+3>run.along)
   const delta=next?Math.max(0,next.s-run.along):r.length-run.along
   const wrong=run.along< -8||Math.abs(wrap(d.yaw+d.slip+run.pos.h))>1.8
-  const direction=next?(next.k>0?'Right ↱':'↰ Left'):'Finish'
-  const active=next&&delta<7
+  const gate=run.gates.find(g=>!g.result&&g.s>=run.along)
+  const target=gate&&gate.s-run.along<78&&next===gate.turn
+  const direction=next?(next.k>0?'Right ↱':'↰ Left'):'Park'
+  const speed=Math.max(0,d.speed)
+  const brakeNow=next&&delta<58&&speed>Math.sqrt(13.8*next.rad+19*Math.max(0,delta-9))+.9
+  const meter=$('angleMeter')
+  const span=meter.querySelector('span')
+  const degrees=Math.round(Math.abs(d.slip)*180/Math.PI)
+  meter.hidden=!target&&!run.parking
+  meter.classList.toggle('parking',run.parking)
+  $('rewind').hidden=!run.missed||run.hits>=run.target&&(run.parking||run.along-run.missed.s>120)
   $('nav').toggleAttribute('data-active',!!next&&delta<22&&!wrong)
-  const brakeNow=next&&delta<55&&d.speed>Math.sqrt(14.8*next.rad)+1.5
-  choose('nav',wrong?'Wrong way · Reset':brakeNow?direction+'  ·  Brake':active?direction+'  ·  Drift':direction+'   '+Math.max(0,Math.round(delta))+' m')
+  $('nav').toggleAttribute('data-park',run.parking)
+  if(run.parking){
+    const p=run.park,dist=Math.abs(p.dz)
+    const brake=speed*speed/34+speed*.24>dist-1
+    const ready=p.inside&&p.aligned
+    const guide=ready?(p.stopped?'Hold still':'Stop now'):
+      p.dz< -1.8?'Reverse '+Math.round(dist)+' m':
+      !p.aligned&&dist<8?'Straighten up':
+      Math.abs(p.dx)>1.13?(p.dx<0?'Move right ↱':'↰ Move left'):
+      'Park · '+Math.ceil(dist)+' m'
+    choose('nav',brake&&speed>4?'Brake · '+Math.round(dist)+' m':guide)
+    choose('angleText',ready?'Hold brake · '+Math.min(100,Math.round(run.parked/HOLD*100))+'%':'Blue parking bay')
+    span.style.width=Math.min(100,100*run.parked/HOLD)+'%'
+  }else{
+    span.style.width=''
+    choose('nav',wrong?'Wrong way · Reset':brakeNow?direction+' · Brake':target?
+      direction+' · Gate '+Math.ceil(gate.s-run.along)+' m':
+      next&&delta<6?direction:direction+'   '+Math.max(0,Math.round(delta))+' m')
+    if(target){
+      choose('angleText',degrees+'°  ·  '+(degrees>=18&&degrees<=49?'Hold the slide':degrees>49?'Countersteer':'Aim for 18–49°'))
+      meter.querySelector('i').style.left=Math.min(99,degrees/60*100)+'%'
+    }
+  }
   const pct=Math.min(100,Math.max(0,run.along/r.length*100))
-  const goals=run.progress>=r.goal?'✓ '+run.progress+' drifted':run.progress+'/'+r.goal+' drifted'
-  choose('progress',Math.floor(pct)+'%  ·  '+goals)
+  const goals=run.hits>=run.target?'✓ '+run.hits+'/'+run.gates.length+' gates':run.hits+'/'+run.target+' needed'
+  choose('progress',(run.parking?'Park':Math.floor(pct)+'%')+'  ·  '+goals)
   const bar=$('task').querySelector('i')
-  bar.style.width=pct+'%';bar.style.background=run.progress>=r.goal?'#72ffc8':''
+  bar.style.width=pct+'%';bar.style.background=run.hits>=run.target?'#72ffc8':''
   choose('clock',pad(Math.floor(run.time/60))+':'+pad(Math.floor(run.time%60))+'.'+Math.floor(run.time*10)%10)
   $('clock').style.color=''
   choose('combo',run.chain>.12?run.multiplier+'×  ·  '+Math.round(Math.abs(d.slip)*180/Math.PI)+'°  ·  '+run.chain.toFixed(1)+' s':'')
-  road.drawMap($('map'),d)
+  road.drawMap($('map'),d,run)
 }
 function hud(){
   if(street)streetHUD()
@@ -332,9 +373,15 @@ function frame(now){
       const won=run.won,progress=run.progress
       acc-=1/120
       if(street){
-        driveStreet(run,d,1/120,input,car.model)
+        stepTour(run,d,1/120,input,car.model)
         if(d.impact>4){audio.sfx('hit');shake=.1;flash('Snowbank  ·  Steer away',1.1)}
-        if(progress<run.progress){flash('Drift  +250',1);audio.sfx('goal')}
+        if(run.signal){
+          const {name,points}=run.signal
+          flash(name+(points?'  +'+fmt(points):''),1.5,!!points)
+          audio.sfx(points?'goal':'fail')
+        }else if(progress<run.progress&&!run.gates.some(g=>Math.abs(g.s-run.along)<32)){
+          flash('Drift  +250',.82);audio.sfx('select')
+        }
         continue
       }
       d.step(1/120,input,car.model);tick(run,d,1/120)
@@ -349,12 +396,12 @@ function frame(now){
   const braking=!!(input.brake||input.handbrake)
   audio.update(dt,d,input.gas,moving,car.model)
   car.group.position.set(d.x,0,d.z);car.group.rotation.y=d.yaw
-  car.update(moving||state==='menu'?dt:0,d.speed,d.steer,braking,d.slip)
+  car.update(moving||state==='menu'?dt:0,d.speed,d.steer,braking,d.slip,street&&state!=='menu'?d:undefined)
   const streetActive=street&&state!=='menu'
   const surface=streetActive?road.snow:snow
   surface.update(moving?dt:0,d,car.model,braking)
   viewpoint(dt)
-  if(streetActive)road.village(time,camera)
+  if(streetActive){road.village(time,camera);road.updateTargets(run,time)}
   else village(time,camera)
   sky(time,canvas.height,camera);festive(time,camera)
   renderer.render(scene,camera)

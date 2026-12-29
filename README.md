@@ -1,20 +1,27 @@
 # Alpine Slide
 
-[Play Alpine Slide on GitHub Pages](https://djordje3002.github.io/AlpineSlide/)
+[Play Alpine Slide on GitHub Pages](https://djordje3002.github.io/AlpineSlide/?v=3)
 
 Pick a red 1989 BMW M3 (E30) or a blue 1993 BMW M5 (E34) and drive a closed street circuit through a snow-covered village. Watch for the reindeer overhead. Each car has its own steering response, grip and engine sound.
 
 ## Street tour
 
-The clock counts up. Take a relaxed lap or beat your fastest time while drifting the required number of distinct bends. Cross streets are closed for the event. Use the map, chevrons and turn prompts to plan a line.
+Drive the straights, drift through the gold gates and park in the blue bay. The clock counts up, so you can take your time learning each route. Cross streets are closed for the event. Use the map, chevrons and brake prompts to plan your line.
 
-| Route | Distance | Drifts to qualify |
-| --- | ---: | ---: |
-| Old Town | 1.27 km | 1 |
-| Lake District | 1.65 km | 3 |
-| North Pass | 2.08 km | 5 |
+| Route | Distance | Bends | Gates to qualify |
+| --- | ---: | ---: | ---: |
+| Old Town | 1.73 km | 12 | 1 of 4 |
+| Lake District | 2.21 km | 15 | 2 of 5 |
+| North Pass | 2.58 km | 17 | 3 of 6 |
 
-Brake on the approach and steer into the bend. A brief handbrake tap loosens the rear wheels. Feed in the throttle to extend the slide, then ease off and straighten the wheel on exit. A sustained slide in a fresh bend earns a 250-point bonus. Impacts interrupt the multiplier. Use **F** or the reset arrow to return to the road with a two-second penalty.
+Brake before the bend. Steer into the turn and tap **Space** or **Drift** to loosen the rear wheels. Ease back onto the throttle to hold the slide. Countersteer to straighten up.
+
+- **Clean gate** earns 600 points. Slide with the bend at 10° or more and at least 29 km/h. Fit the whole car between the poles without contact.
+- **Perfect gate** earns 1,500 points. Cross within 1.65 m of the center at 18–49° and at least 40 km/h.
+- **Consecutive gates** add 250 points per step up to a 750-point bonus.
+- **Parking** earns up to 1,500 points for accuracy. Align the whole car inside the blue bay and stay stopped for just under a second. Slide into the approach and settle quickly for another 1,500 points.
+
+Press **G** to try a missed gate again. **F** resets the car on the road or returns you to the parking approach. Both actions cost two seconds. The redesigned streets use new lap and score records. Previous street records remain in browser storage and practice records carry over.
 
 ## Practice
 

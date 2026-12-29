@@ -1,9 +1,29 @@
 // Centreline lengths are measured in metres. Fillets join the straight
 // avenue segments tangentially, so the kerbs keep a constant offset.
+// Each vertex is [x, z, turn radius]. Preserve the straight on either side
+// of the timing line for approach and precision parking.
 const plans=[
-  [[0,-164,57],[206,-164,52],[206,-22,42],[366,-22,47],[366,174,61],[0,174,66]],
-  [[0,-154,47],[-125,-154,45],[-125,-310,52],[162,-310,66],[162,-115,46],[327,-115,52],[327,84,42],[150,177,64],[0,177,47]],
-  [[0,-155,42],[194,-155,53],[194,-285,39],[18,-285,36],[18,-400,39],[376,-400,69],[376,-206,43],[284,-98,57],[390,6,42],[310,161,48],[0,161,61]]
+  // Old Town • paired doglegs through the market and a wide outside sweep.
+  [
+    [0,-191,53],[144,-191,53],[229,-111,48],[315,-111,44],
+    [426,-214,41],[502,-123,51],[502,83,52],[376,188,49],
+    [277,86,40],[186,86,42],[99,185,45],[0,185,47]
+  ],
+  // Lake District • a western loop, two peninsulas and the double apex home.
+  [
+    [0,-188,55],[-158,-188,47],[-221,-280,40],[-137,-403,70],
+    [20,-355,66],[115,-424,55],[280,-424,63],[374,-305,46],
+    [206,-213,37],[336,-94,50],[336,54,61],[238,180,49],
+    [139,77,39],[82,192,36],[0,187,39]
+  ],
+  // North Pass • back-to-back climbing switchbacks and a descending slalom.
+  [
+    [0,-181,42],[187,-181,49],[274,-268,33],[14,-268,36],
+    [-87,-385,36],[141,-385,44],[224,-458,38],[354,-458,54],
+    [448,-344,39],[359,-244,42],[455,-148,35],[308,-36,42],
+    [431,82,37],[366,178,43],[247,60,39],[176,183,43],
+    [0,183,50]
+  ]
 ]
 export const itineraries=[
   {name:'Old Town',goal:1,tip:'Drive with W. Tap Space as you turn.',area:'Market Street'},
@@ -20,7 +40,8 @@ export function route(id){
   function line(to){
     const len=Math.hypot(to[0]-last[0],to[1]-last[1])
     pieces.push({s:length,len,x:last[0],z:last[1],h:heading(last,to),k:0})
-    if(len>74)junctions.push(length+len*.52)
+    // Keep cross streets clear of the finish parking manoeuvre.
+    if(len>74)junctions.push(length+len*(length===0?.6:to[0]===0&&to[1]===0?.4:.5))
     length+=len
   }
   for(let i=0;i<plan.length;i++){

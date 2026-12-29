@@ -211,6 +211,17 @@ export function createVillage(scene,track) {
     put('box', shops[id][1],0,h/2,-3.5,w,h,7);
     put('board',0xffffff,0,h/2,.012,w,h,1,0,0,0,fronts[id]);
     put('gable',wood,0,h,-3.5,w,peak,7);
+    // Half timbering extends over the exposed sidewalls of street facades.
+    if(track)for(const side of [-1,1]){
+      const x=side*(w*.5+.03)
+      for(const z of [-.16,-3.5,-6.84])put('box',wood,x,h/2,z,.16,h,.19)
+      for(const y of [.36,h*.514,h-.11])put('box',wood,x,y,-3.5,.16,.2,7)
+      for(const z of [-2,-5])for(const sign of [-1,1]){
+        put('box',trim,x,h*.75,z+sign*.97,.14,1.74,.32)
+        if(sign<0)put('box',white,x,h*.75-.93,z,.24,.14,1.98)
+      }
+      put('box',wood,side*w*.27,h+peak*.26,.052,w*.49,.175,.16,-side*Math.atan2(peak*.52,w*.49))
+    }
     // Broad eaves and a deep, continuous cap of fresh snow.
     const pitch=Math.atan2(peak,w/2), half=w/2+.74;
     for (const side of [-1,1]) {
@@ -285,7 +296,7 @@ export function createVillage(scene,track) {
     tree(-4.54,.32,9);
     tree(4.48,.28,7.46);
   }
-  if(track)buildStreet(track,{world,put,bulb,chalet,church,pool,tree,random,iron,white,bright,painting})
+  if(track)buildStreet(track,{scene,world,put,bulb,chalet,church,pool,tree,random,iron,white,bright,painting})
   else{
   const count = 24;
   for(let i=0;i<count;i++) {

@@ -114,6 +114,93 @@ function reflectionProbe(){
   return winterMap;
 }
 
+// Round the reflection field across the pressed panels while retaining crisp
+// seams. Use the shared probe and procedural overhead light strips instead of
+// rendering a second copy of the village into a cube map every frame.
+function clearCoat(material,travel,isGlass=false){
+  material.customProgramCacheKey=()=>isGlass?'alpine-glass':'alpine-enamel';
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.travel=travel;
+    shader.vertexShader='varying vec3 shell; varying vec3 curvature;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', `
+      #include <begin_vertex>
+      shell=position;
+      curvature=normalMatrix*vec3(position.x*.28, (position.y-.76)*.31, position.z*.076);
+    `);
+    shader.fragmentShader='uniform float travel; varying vec3 shell; varying vec3 curvature;\n'+shader.fragmentShader.replace(
+      '#include <envmap_fragment>', `
+      vec3 V=normalize(vViewPosition);
+      vec3 N=normalize(normal+curvature);
+      float edge=pow(1.-clamp(dot(V,N),0.,1.),3.);
+      vec3 ray=reflect(-V,N)*mat3(viewMatrix);
+      vec3 light=textureCube(envMap,envMapRotation*ray,.75).rgb;
+      float height=smoothstep(.14,.89,shell.y);
+      float coated=smoothstep(.016,.14,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
+      float sweep=fract((travel-shell.z+11.)/22.)-.5;
+      float band=abs(sweep*4.4+ray.y*.64+shell.x*shell.x*.4-.23);
+      float strip=exp(-band*8.)*.39+exp(-band*38.)*.93;
+      float broad=exp(-15.*abs(abs(ray.x)-.47+.12*ray.z));
+      float rolloff=.41+.59*height;
+      vec3 ribbon=strip*vec3(.78,.48,.19)+broad*vec3(.14,.23,.45);
+      ${isGlass?`
+        float sky=smoothstep(.1,1.45,shell.y);
+        vec3 base=mix(vec3(.008,.015,.038),vec3(.047,.088,.162),sky);
+        outgoingLight=base+light*(.22+.4*edge)+ribbon*.72;
+        outgoingLight*=.56+.44*smoothstep(.802,.934,shell.y);
+      `:`
+        outgoingLight*=rolloff*(.78+.26*height);
+        vec3 tint=mix(vec3(1.),normalize(diffuseColor.rgb+vec3(.001)),.44);
+        outgoingLight+=coated*rolloff*((light*.135+ribbon*.34)*tint+edge*(.44*light+vec3(.07,.11,.16)));
+        // Occlusion under the wing, and tail-light spill on the bumper.
+        float aft=smoothstep(1.84,2.,shell.z);
+        float under=exp(-44.*abs(shell.y-.798));
+        outgoingLight*=1.-.34*under*aft;
+        float crimson=smoothstep(.19,.55,diffuseColor.r-diffuseColor.g);
+        outgoingLight*=mix(vec3(1.),vec3(.92,.55,.42),crimson);
+        vec2 delta=vec2(max(0.,abs(abs(shell.x)-.564)-.196),shell.y-.56);
+        outgoingLight+=vec3(.29,.005,.001)*exp(-8.*length(delta))*aft;
+      `}
+    `);
+  };
+}
+
+// Faint cold-start condensation from the twin pipes. Tiny point sprites use
+// the clock on the car, so pausing also pauses the vapour.
+function exhaust(group,L){
+  const geo=new THREE.BufferGeometry();
+  const position=[];
+  for(let j=0;j<32;j++)position.push(j/32,Math.sin(53*j)*.5,(j%2-.5)*.104);
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(position,3));
+  const data=new THREE.Vector4(0,0,0,720);
+  const mat=new THREE.ShaderMaterial({
+    uniforms:{data:{value:data}},transparent:true,depthWrite:false,
+    vertexShader:`
+      uniform vec4 data;
+      varying float fade;
+      void main(){
+        float t=fract(position.x+data.x);
+        float x=-.54+position.z+t*(position.y*.45+.21*sin(8.*t+data.x*4.)-data.z);
+        float y=.174+t*(.23+.24*t+.22*position.y);
+        vec4 p=modelViewMatrix*vec4(x,y,${L+.09}+t*(1.06+1.2*data.y),1.);
+        gl_Position=projectionMatrix*p;
+        gl_PointSize=clamp((.114+.62*t)*data.w*.5*projectionMatrix[1][1]/max(1.,-p.z),1.,155.);
+        fade=.13*(1.-t)*(1.-.66*data.y)*smoothstep(0.,.06,t);
+      }`,
+    fragmentShader:`
+      varying float fade;
+      void main(){
+        vec2 p=2.*gl_PointCoord-1.;
+        float a=max(0.,1.-dot(p,p));
+        gl_FragColor=vec4(.83,.88,.99,fade*a*a);
+      }`
+  });
+  const mist=new THREE.Points(geo,mat);
+  mist.frustumCulled=false;
+  mist.onBeforeRender=r=>data.w=r.domElement.height;
+  group.add(mist);
+  return data;
+}
+
 // One group of additive billboards per car. They fade out edge-on and
 // behind the chassis so the headlights can't show through to the rear.
 function lensBloom(body,L,sedan){
@@ -142,11 +229,11 @@ function lensBloom(body,L,sedan){
         vec4 p=modelViewMatrix*vec4(position,1.);
         vec3 axis=normalize(modelViewMatrix[2].xyz)*sign(kind);
         float facing=smoothstep(.03,.48,dot(normalize(-p.xyz),axis));
-        float power=kind<0.?.73:(kind>1.?brake*.77:.22+brake*.53);
+        float power=kind<0.?.73:(kind>1.?brake*.88:.39+brake*.59);
         tint=power*facing*color;
         p.z+=.064;
         gl_Position=projectionMatrix*p;
-        float size=kind<0.?1.05:(kind>1.?.52:.62+.29*brake);
+        float size=kind<0.?1.05:(kind>1.?.52:.82+.34*brake);
         gl_PointSize=clamp(size*.5*pixels*projectionMatrix[1][1]/max(.3,-p.z),1.,225.);
       }`,
     fragmentShader:`
@@ -154,7 +241,7 @@ function lensBloom(body,L,sedan){
       void main(){
         vec2 p=2.*gl_PointCoord-1.;
         float r=length(p*vec2(.87,1.27));
-        float glow=exp(-4.9*r)+.35*exp(-30.*abs(p.y)-3.*abs(p.x));
+        float glow=exp(-4.2*r)+.46*exp(-44.*abs(p.y)-2.5*abs(p.x));
         gl_FragColor=vec4(tint,glow*(1.-smoothstep(.69,1.,length(p))));
       }`
   });
@@ -170,12 +257,14 @@ export function createCar(model='E30',color='#c02726'){
   group.add(body);
   const {use,tri,quad,box,rod,line,mesh}=builder();
   const metal=finishes(), windows=finishes(), lamps=finishes(), brakeLights=finishes(), rim=finishes();
-  const paint=new THREE.Color(color), highlight=paint.clone().lerp(new THREE.Color(0xf0f5ff),.17),
+  const paint=new THREE.Color(color), highlight=paint.clone().lerp(new THREE.Color(0xf0f5ff),.089),
         shade=paint.clone().multiplyScalar(.53);
   const lit=new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,specular:0x596578,shininess:64});
   const enamel=lit.clone();
   enamel.envMap=reflectionProbe();enamel.combine=THREE.AddOperation;enamel.reflectivity=.086;
-  const glazing=enamel.clone();glazing.reflectivity=.33;glazing.shininess=102;
+  const glazing=enamel.clone();glazing.shininess=102;
+  const travel={value:0}, mist=exhaust(group,L);
+  clearCoat(enamel,travel);clearCoat(glazing,travel,true);
   const stopGlow=lensBloom(body,L,sedan);
   const glowing=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false});
   const brakeMat=glowing.clone();
@@ -328,9 +417,17 @@ export function createCar(model='E30',color='#c02726'){
     box(0xff9b30,(x+w/2-.075)*s,.651,L+.054,.137,.072,.012);
     use(metal);
     box(0xefe2c9,(x-w/2+.063)*s,.651,L+.054,.104,.072,.012);
+    for(let j=0;j<3;j++){
+      const mid=(x+(j-1)*w*.304)*s;
+      use(brakeLights);
+      box(0xff9981,mid,.573,L+.052,w*.26,.015,.004);
+      box(0xff7661,mid,.541,L+.052,w*.26,.009,.004);
+      use(metal);
+    }
     for(let i=1;i<=6;i++)box(0x711322,(x-w/2+i*w/7)*s,.552,L+.051,.004,.077,.006);
     box(0x791624,x*s,.558,L+.052,w,.005,.004);
     box(black,x*s,.602,L+.052,w,.008,.005);
+    box(0x70101a,x*s,.498,L+.056,w,.012,.012);
     box(0x980d13,.788*s,.339,L+.049,.097,.03,.013);
     rod(steel,[-.54+s*.052,.174,L-.12],[-.54+s*.052,.174,L+.075],.046,16);
     rod(gap,[-.54+s*.052,.174,L+.075],[-.54+s*.052,.174,L+.078],.037,16);
@@ -349,6 +446,7 @@ export function createCar(model='E30',color='#c02726'){
              :[[.661,.041],[.689,.041],[.682,0],[.654,0]]);
   if(!sedan)badge([[.663,.021],[.686,.021]]);
   for(const s of sides){
+    box(steel,s*.737,.732,L+.011,.13,.008,.004);
     line(shade,[[s*.754,belt(rear)+.004,rear],[s*.773,belt(L)+.004,L-.044],[s*.736,.828,L+.003]],.004);
     box(black,s*.219,.697,L+.023,.084,.027,.028);
     use(lamps);box(0xffefb1,s*.219,.683,L+.025,.066,.008,.018);use(metal);
@@ -356,6 +454,11 @@ export function createCar(model='E30',color='#c02726'){
     for(let k=0;k<4;k++)box(black,s*(.55+k*.051),.252,L+.052,.028,.027,.008);
     box(0x5c0b15,s*.716,.336,L+.052,.161,.048,.012);
     use(lamps);box(0xea3527,s*.716,.336,L+.059,.143,.024,.008);use(metal);
+  }
+  for(const s of sides){
+    rod(chrome,[-.54+s*.052,.174,L+.074],[-.54+s*.052,.174,L+.085],.047,18);
+    rod(gap,[-.54+s*.052,.174,L+.085],[-.54+s*.052,.174,L+.088],.04,18);
+    box(black,s*.816,.253,L+.024,.027,.095,.036);
   }
   box(shade,0,.811,L+.001,1.481,.009,.006);
   box(steel,0,.202,L+.045,.452,.013,.009);
@@ -365,6 +468,9 @@ export function createCar(model='E30',color='#c02726'){
   numberPlate(body,sedan,L+.03);
   box(paint,0,sedan?.859:.958,L-.155,sedan?1.563:1.796,.048,sedan?.102:.223);
   box(shade,0,sedan?.842:.939,L-(sedan?.102:.043),sedan?1.559:1.796,.015,.009);
+  // A narrow highlight on the rolled edges of the boot spoiler.
+  box(highlight,0,sedan?.883:.982,L-(sedan?.106:.046),sedan?1.56:1.793,.008,.009);
+  box(gap,0,.856,rear-.023,.362,.05,.037);
   use(brakeLights);
   box(0xff2f21,0,.855,rear-.018,.333,.032,.036);
   use(metal);
@@ -409,12 +515,15 @@ export function createCar(model='E30',color='#c02726'){
     rod(black,polar(a,.062,.171),polar(a,.062,.18),.009,6);
   }
   const wheels=[];
+  const alloy=lit.clone();
+  alloy.envMap=reflectionProbe();alloy.reflectivity=.092;
+  alloy.combine=THREE.MixOperation;alloy.shininess=125;
   for(const s of sides)for(const end of sides){
     const hub=new THREE.Group();
     hub.position.set(.813*s,.337,axle*end);
     hub.scale.x=s;
     group.add(hub);
-    const wheel=wheels.length?wheels[0].wheel.clone():mesh(hub,rim,lit);
+    const wheel=wheels.length?wheels[0].wheel.clone():mesh(hub,rim,alloy);
     if(wheels.length)hub.add(wheel);
     wheels.push({hub,wheel,front:end===-1});
   }
@@ -424,6 +533,9 @@ export function createCar(model='E30',color='#c02726'){
   function update(dt,speed,steer,brake,slip,driver){
     const v=Math.abs(speed);
     distance+=speed*dt;
+    travel.value=distance%22;
+    mist.y=clamp(v/22,0,1);mist.z=slip*1.9;
+    mist.x=(mist.x+dt*(1.11+mist.y*1.8))%(Math.PI*200);
     for(const {hub,wheel,front} of wheels){
       wheel.rotation.x-=speed*dt/.337;
       if(front)hub.rotation.y=-steer*(.43-.15*clamp(v/27,0,1))+slip*.28;

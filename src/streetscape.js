@@ -1,4 +1,4 @@
-import {bridge,crossing} from './bridge.js'
+import {bridge,crossing,wreath} from './bridge.js'
 import * as T from 'three'
 import {gatesFor} from './precision.js'
 
@@ -36,6 +36,12 @@ export function buildStreet(track,kit){
   const district=s=>s<125||s>L-110||((s+id*104)%530<[323,134,101][id])
   const wood=0x56352c
   const stallSign=sign('NOËL   ✦   NOËL','#88272c')
+  function parcel(x,y,z,r,color){
+    put('box',color,x,y+r*.5,z,r,r,r)
+    put('box',0xffca63,x,y+r*.508,z,r*.18,r*1.025,r*1.016)
+    put('box',0xffca63,x,y+r*.508,z,r*1.016,r*1.024,r*.18)
+    for(const a of [-1,1])put('bank',0xffce72,x+a*.12*r,y+r*1.09,z,.17*r,.085*r,.09*r,.48*a)
+  }
   function market(s,side){
     place(s,side*(w+5.3),-side*pi/2)
     put('box',wood,0,.56,0,4.22,1.12,2.38)
@@ -59,6 +65,16 @@ export function buildStreet(track,kit){
     put('box',white,0,2.89,-.4,4.82,.15,2.5,0,0,.14)
     put('board',0xffffff,0,2.77,1.66,2.55,.51,1,0,0,0,stallSign)
     pool(0,1.6,6,6)
+    for(let i=0;i<4;i++){
+      const x=i*1.03-1.55
+      put('box',i%2?0x94624d:0x825142,x,.59,1.2,1.01,.99,.07)
+      put('box',0x573629,x,.62,1.25,1.34,.069,.06,i%2?.73:-.73)
+    }
+    parcel(-2.26,.04,1.67,.68,0xb90e28)
+    parcel(-2.19,.72,1.64,.41,0x196651)
+    parcel(-1.56,.04,1.77,.46,0x22698f)
+    wreath(kit,2.01,1.78,1.36,.348)
+
     for(const a of [-1,1]){
       tree(3.47*a,.16,3.7)
       for(let j=0;j<10;j++)bulb(3.47*a+.67*Math.cos(j*2.6),.72+j*.18,.7,0xffc651,.73)
@@ -119,6 +135,16 @@ export function buildStreet(track,kit){
         put('pole',white,x,1.73,z,.18,.09,.18)
         bulb(x,1.84,z,0xffb955,1.7)
       }
+      // A life ring, tied rope and lantern in front of each landing.
+      put('box',iron,4,1.09,1.14,.1,1.15,.11)
+      for(let j=0;j<16;j++){
+        const a=j*pi/8
+        put('box',j%4===0?white:0xf54316,4+.37*Math.cos(a),1.31+.37*Math.sin(a),1.27,.168,.152,.13,a)
+      }
+      for(let j=0;j<8;j++){
+        const u=(j+.5)/8
+        put('box',0xdaa260,u*6,1.51-.26*Math.sin(u*pi),1.26,.8,.055,.061,-.14*Math.cos(u*pi))
+      }
       place(s,-w-27)
       for(const [y,r,tint] of [[3.6,1.7,white],[6.6,1.71,accent],[9.6,1.72,white]])put('pole',tint,0,y,0,r,3,r)
       put('pole',iron,0,11.24,0,2.15,.29,2.15)
@@ -145,6 +171,13 @@ export function buildStreet(track,kit){
         put('box',0x182e42,u,14.71,z,3.14,1.22,2.5)
         put('box',white,u,15.65,z,3.32,.23,2.67)
         for(const k of [-1,0,1])put('box',iron,u+k*1.45,14.71,z,.097,1.32,2.54)
+        put('box',0xffb55b,u+.71,14.7,z,.87,.84,2.52,0,0,0,bright)
+        put('box',white,u,13.6,z,3.14,.11,2.49)
+        put('box',iron,u,13.11,z,2.88,.18,2.25)
+        for(const k of [-1,1]){
+          put('box',iron,u+k*.71,13.99,z+1.38,.21,.22,.22)
+          put('box',k>0?0x0cb4b1:0xffa62c,u+k*.71,14.29,z+1.53,.116,2.65,.1,k*.17)
+        }
         bulb(u,13.2,z,0xefa547,2.4)
       }
     }
@@ -198,9 +231,13 @@ export function buildStreet(track,kit){
       put('box',jacket,0,h,0,.52,.64,.37)
       put('pole',white,0,h+.27,0,.269,.115,.26)
       put('ball',k%3?0xffbb8f:0xbb7754,0,h+.49,0,.2,.229,.2)
+      for(const a of [-1,1])put('bank',iron,a*.078,h+.511,.182,.022,.032,.025)
       put('pole',cap,0,h+.66,0,.24,.171,.24)
       put('ball',white,0,h+.81,0,.092,.092,.092)
-      if(k%2===0)put('box',cap,0,h+.71,.17,1.15,.17,.065)
+      if(k%2===0){
+        put('box',cap,0,h+.773,.17,1.15,.17,.065)
+        for(const a of [-1,1])put('box',white,a*.35,h+.773,.17,.066,.174,.072)
+      }
     }
   }
   // White verges, raised pavements and amber reflectors mark the drivable edge.
@@ -232,7 +269,13 @@ export function buildStreet(track,kit){
       bulb(-side*1.37,4.91,0,0xffb559,5.2)
       pool(-side*1.5,0,7.5,10)
       if(urban){
+        if(s%66===0){
+          put('box',iron,side*.49,4.62,0,1.25,.076,.074)
+          wreath(kit,side*.51,3.95,.15,.49)
+          continue
+        }
         put('box',side===1?accent:0x0d5948,side*.51,3.87,0,.83,1.48,.046)
+        for(const y of [3.22,4.52])put('box',0xe6b459,side*.51,y,.025,.85,.036,.047)
         for(let j=0;j<3;j++)put('box',0xffe09a,side*.51,3.92,.03,.55,.047,.04,j*pi/3,0,0,bright)
       }
     }
@@ -240,7 +283,13 @@ export function buildStreet(track,kit){
       place(s)
       for(let k=-15;k<=15;k++){
         const x=(w+1.7)*k/15,y=4.12+1.04*(k/15)**2
-        put('box',iron,x,y,0,.64,.03,.033,k*.016)
+        const fir=s%44===0
+        put('box',fir?0x114736:iron,x,y,0,.64,fir?.115:.034,fir?.115:.037,k*.016)
+        if(fir&&Math.abs(k)%4===2){
+          const drop=.24+.085*Math.cos(k)
+          put('box',0xdaa951,x,y-drop*.5,0,.023,drop,.026)
+          put('bank',Math.abs(k)%8===2?0xc31524:0xffbc59,x,y-drop,0,.118,.137,.118)
+        }
         bulb(x,y-.08,0,[0xff923c,0xffead0,0xff4939,0x52ffce][(k+15)%4],1.38)
       }
     }
@@ -292,6 +341,10 @@ export function buildStreet(track,kit){
   put('board',0xffffff,0,6.05,.25,7,1.36,1,0,0,0,finish)
   put('box',white,0,6.78,0,2*w+1.16,.18,.69)
   for(let j=-13;j<=13;j++)bulb(j*.54,5.26,.12,0xffcc71,1.15)
+  for(const side of [-1,1]){
+    wreath(kit,side*5.55,6.15,.41,.73)
+    for(let j=0;j<4;j++)parcel(side*(w+1.17+j*.58),.07,.88,.46+j*.09,j%2?0xac1630:0x217069)
+  }
   for(let j=0;j<96;j++){
     const a=j*2*pi/96
     world.makeRotationY(a);world.setPosition(115+Math.sin(a)*675,0,-95+Math.cos(a)*675)

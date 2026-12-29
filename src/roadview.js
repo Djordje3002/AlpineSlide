@@ -55,7 +55,7 @@ export function roadView(scene,track){
       if(o.material){
         resources.add(o.material)
         if(o.material.map)resources.add(o.material.map)
-        for(const u of Object.values(o.material.uniforms||{}))if(u.value?.isTexture)resources.add(u.value)
+        for(const u of Object.values(o.material.uniforms||{}))if(u.value?.isTexture&&!u.value.isRenderTargetTexture)resources.add(u.value)
       }
     })
     for(const r of resources)r.dispose()

@@ -1,3 +1,4 @@
+import {reflectObjects} from './reflection.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -73,6 +74,7 @@ export function motorists(group,track){
       const m=new T.Mesh(plane,material)
       m.position.set(0,.047,z);m.scale.set(w,1,l);root.add(m)
     }
+    reflectObjects(root)
     return root
   }
   const types=paints.map(make),fleet=[]

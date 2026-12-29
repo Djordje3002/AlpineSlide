@@ -1,3 +1,4 @@
+import {bay} from './precision.js'
 import {crossing} from './bridge.js'
 import * as THREE from 'three'
 
@@ -39,7 +40,12 @@ function maps(){
 
 function ice(scene,track){
   const street=!!track
-  const uniforms={...maps(),car:{value:new THREE.Vector4()},spec:{value:new THREE.Vector3()}}
+  const uniforms={...maps(),mirror:{value:null},resolution:{value:new THREE.Vector3()},car:{value:new THREE.Vector4()},spec:{value:new THREE.Vector3()}}
+  if(street){
+    uniforms.headlights={value:new THREE.Vector4(0,10000,0,1)}
+    uniforms.arch={value:new THREE.Vector4(-10000,0,0,0)}
+    uniforms.bayLight={value:new THREE.Vector4(bay.x,-bay.s,0,0)}
+  }
   // Paint light spill and occlusion in the same pass as the frosted ground.
   const material=new THREE.ShaderMaterial({
     defines: street?{STREET:1}:{},
@@ -63,11 +69,13 @@ function ice(scene,track){
     fragmentShader:`
       #ifdef STREET
       varying vec2 roadRight;
+      uniform vec4 headlights,arch,bayLight;
       #endif
       varying vec2 p,roadUV;
       uniform vec4 car;
       uniform vec3 spec;
-      uniform sampler2D grain,tracks;
+      uniform sampler2D grain,tracks,mirror;
+      uniform vec3 resolution;
       float soft(vec2 q){return exp(-dot(q,q));}
       void main(){
         vec2 view=p-cameraPosition.xz;
@@ -89,6 +97,14 @@ function ice(scene,track){
         float streak=dot(vec2(axis.y,-axis.x),p);
         float warm=soft(vec2(streak*.46,r*.11))*smoothstep(-4.,1.,-dot(axis,p));
         c+=vec3(.39,.19,.025)*warm*(.24+sparkle*flake*2.6);
+        // Broken discs of warm light reflected by the polished plaza.
+        float mist=texture2D(grain,p*vec2(.014,.092)).r;
+        vec2 treeMirror=p+view*(2.6/max(1.,cameraPosition.y));
+        float spoke=atan(treeMirror.y,treeMirror.x)*3.81972;
+        float amber=soft(vec2((fract(spoke)-.5)*4.,(length(treeMirror)-37.)*.168));
+        c+=vec3(.45,.184,.047)*amber*(.35+mist*.85);
+        c+=vec3(.046,.067,.12)*(cloud-.6);
+        c-=.083*(1.-smoothstep(.02,.1,abs(mist-.45)))*dust;
         #else
         // roadUV stores lateral position and distance in metres. Tyre paths,
         // patchy salt, centre dashes and lamp reflections follow the bends.
@@ -101,15 +117,26 @@ function ice(scene,track){
         float away=length(view);
         float micro=texture2D(grain,vec2(u*.035,s*.003)).r;
         float broken=texture2D(grain,vec2(u*.013,s*.072)).r;
-        float groove=abs(abs(edge-w*.46)-.86);
+        float polish=texture2D(grain,vec2(u*.29,s*.009)).r;
+        float grit=texture2D(grain,vec2(u*.079,s*.41)).r;
+        float drift=texture2D(grain,vec2(u*.002,s*.00079)).r-.5;
+        float groove=abs(abs(edge-w*.46+drift*.75)-.86);
         float frost=smoothstep(.48,.86,cloud+.085*flake+.055*micro);
         float lane=smoothstep(.11,.59,groove+.21*(micro-.5)+.09*(flake-.5));
-        float shoulder=smoothstep(w-1.09,w+.78,edge+.91*cloud+.41*flake+.16*micro);
+        // Feathery banks layer dragged snow, ridged slush and a pale crest.
+        float margin=edge-w+.87*cloud+.32*flake+.3*micro+.32*(polish-.5);
+        float shoulder=smoothstep(-.53,.59,margin);
+        float slush=smoothstep(-1.62,-.36,margin)*smoothstep(.47,.77,.44*cloud+.35*polish+.21*sparkle);
         float grainA=(flake-.5)*.09+(sparkle-.5)*.079+(micro-.5)*.034;
-        float wet=clamp(.98-cloud*.64-lane*.17+(broken-.5)*.34,0.,1.)*(1.-shoulder);
+        float glaze=1.-smoothstep(.405,.525,.65*cloud+.24*micro+.11*flake);
+        float wet=clamp(.97-cloud*.64-lane*.22+(broken-.5)*.31+glaze*.29,0.,1.)*(1.-shoulder*.97);
         float grazing=1.-cameraPosition.y/max(1.,length(vec3(view,cameraPosition.y)));
-        c=mix(vec3(.086,.121,.187),vec3(.366,.45,.555),.22+frost*.34+lane*.19)+grainA;
-        c+=vec3(.099,.147,.231)*grazing*wet;
+        c=mix(vec3(.042,.069,.132),vec3(.398,.487,.59),.225+frost*.36+lane*.205)+grainA;
+        c-=vec3(.043,.035,.02)*glaze;
+        c+=vec3(.104,.187,.308)*grazing*wet;
+        c+=.032*(polish-.5)+.019*(grit-.5);
+        c=mix(c,vec3(.56,.67,.83)+grainA,slush*.69);
+        c-=.055*soft(vec2((margin+.21)*5.,0.));
         c=mix(c,vec3(.686,.777,.925)+grainA*.92+.17*(cloud-.5),shoulder);
         // Faded paint with antialiased edges and grit over the markings.
         float aa=clamp(fwidth(u)*.76,.012,.27);
@@ -122,20 +149,65 @@ function ice(scene,track){
         // Tangent-space virtual lamps. Project their mirrored position onto
         // the damp road, stretching and breaking the streaks across the grain.
         vec2 across=normalize(roadRight);
-        vec2 mirrored=vec2(u,s)+vec2(dot(view,across),dot(view,vec2(across.y,-across.x)))*(5.02/max(cameraPosition.y,1.));
+        vec2 sight=vec2(dot(view,across),dot(view,vec2(across.y,-across.x)))/max(cameraPosition.y,1.);
+        vec2 ripple=vec2(grit-.5,broken-.5)+.65*vec2(flake-.5,sparkle-.5);
+        float bridge=smoothstep(14.,21.,s)*(1.-smoothstep(79.,86.,s));
+        vec2 mirrored=roadUV+sight*mix(5.02,4.7,bridge);
         mirrored+=vec2(broken-.5,flake-.5)*vec2(1.33,2.8);
         float lamp=mod(s+11.,22.)-11.;
+        float reflected=mix(mod(mirrored.y+11.,22.)-11.,mod(mirrored.y-10.,16.)-8.,bridge);
+        lamp=mix(lamp,mod(s-10.,16.)-8.,bridge);
         float glow=soft(vec2(lamp*.225,(edge-w)*.33));
-        float reflected=mod(mirrored.y+11.,22.)-11.;
-        float line=abs(mirrored.x)-w-.33;
+        float line=abs(mirrored.x)-w-.33+bridge*.96;
         float shaft=soft(vec2(line*.53,reflected*.2));
         float hot=soft(vec2(line*1.37,reflected*.35));
         float rough=(.39+1.53*broken*flake)*wet;
         c+=(vec3(.5,.278,.089)*shaft+vec3(.88,.613,.29)*hot)*rough*(1.-smoothstep(16.,40.,away));
         c+=glow*vec3(.25,.15,.058)*(.72+.51*sparkle);
         c+=vec3(.09,.058,.032)*soft(vec2(lamp*.15,edge*.22));
+        // Ribbon lights under the bridge and amber window panes by the kerb.
+        // Distort in road coordinates so highlights follow the viewing angle.
+        vec2 wire=roadUV+sight*1.13+ripple*.58;
+        float rail=soft(vec2((abs(wire.x)-w-.57)*2.3,(fract(wire.y*.5)-.5)*2.7));
+        c+=vec3(.98,.43,.079)*rail*rough*bridge;
+        vec2 pane=roadUV+sight*2.21+ripple*1.18;
+        float rows=soft(vec2((abs(pane.x)-w-1.92)*.59,(fract((pane.y+2.)*.25)-.5)*3.34));
+        float town=1.-smoothstep(.67,.88,fract((s+${(track?.id??0)*104}.)/530.));
+        c+=vec3(.51,.241,.072)*rows*(.26+rough)*town*(1.-bridge)*(1.-shoulder);
+        float garland=soft(vec2((fract(mirrored.x*.82)-.5)*3.1,reflected*.85));
+        vec3 bulbs=mix(vec3(.087,.55,.66),vec3(.78,.16,.063),step(.5,fract(mirrored.x*.21)));
+        c+=bulbs*garland*rough*town*.43*(1.-bridge);
+        // Two amber columns locate a drift gate. The blue bay reflects on approach.
+        vec2 posts=roadUV-arch.xy+ripple*.55;
+        vec2 gateMirror=posts+sight*3.98;
+        float gateGlow=soft(vec2((abs(posts.x)-arch.z)*1.25,posts.y*.32));
+        float strip=soft(vec2(gateMirror.y*.74,max(0.,abs(gateMirror.x)-arch.z)));
+        c+=vec3(.93,.46,.045)*arch.w*(gateGlow*.46+strip*.35*rough);
+        vec2 slot=p-bayLight.xy+vec2(.16,.66)*ripple;
+        float outline=soft(vec2((abs(slot.x)-2.5)*1.7,max(abs(slot.y)-4.65,0.)*.54));
+        c+=mix(vec3(.02,.43,.6),vec3(.07,.57,.27),bayLight.w)*outline*bayLight.z;
+        // Wet asphalt catches the oncoming headlights as they move across a bend.
+        vec2 source=p+view*(.72/max(cameraPosition.y,1.))-headlights.xy+.26*ripple;
+        vec2 lightsUV=vec2(dot(source,headlights.zw),dot(source,vec2(-headlights.w,headlights.z)))-vec2(0.,2.1);
+        float head=soft(vec2((abs(lightsUV.x)-.61)*3.88,lightsUV.y*.35));
+        float wash=soft(vec2(lightsUV.x*.57,(lightsUV.y-2.)*.173));
+        c+=vec3(.92,.78,.53)*(head+.24*wash)*(.26+rough);
         c+=.15*pow(sparkle,15.)*(shoulder+frost);
         #endif
+        // A shallow, rippled reflection with a broken edge under the car.
+        if(resolution.z>.5){
+          vec2 uv=gl_FragCoord.xy/resolution.xy;
+          uv.y=1.-uv.y;
+          uv+=vec2(flake-.5,sparkle-.5)*vec2(.008,.027);
+          vec4 reflectedScene=texture2D(mirror,uv);
+          vec3 color=sqrt(max(vec3(.001),reflectedScene.rgb));
+          #ifdef STREET
+          float amount=(.19+.32*wet)*(.52+.71*grit)*(1.-shoulder);
+          #else
+          float amount=.36*(.65+.62*mist);
+          #endif
+          c=mix(c,color,amount*reflectedScene.a);
+        }
         vec2 v=p-car.xy;
         vec2 q=vec2(dot(v,car.zw),dot(v,vec2(-car.w,car.z)));
         vec2 dist=abs(q);
@@ -151,6 +223,11 @@ function ice(scene,track){
         c+=vec3(.25,.23,.18)*soft(vec2(dist.x/(1.1+.14*max(0.,z)),(z-5.)*.092))*smoothstep(0.,1.,z);
         #endif
         vec2 tail=vec2(dist.x-.57,q.y-spec.x);
+        #ifdef STREET
+        vec2 tailMirror=v+view*(.78/max(cameraPosition.y,1.))+ripple*.21;
+        float red=soft(vec2((abs(dot(tailMirror,car.zw))-.59)*4.64,(dot(tailMirror,vec2(-car.w,car.z))-spec.x)*1.46));
+        c+=vec3(.91,.055,.016)*spec.z*red*rough;
+        #endif
         float rear=soft(tail*vec2(2.4,.97))*smoothstep(-.24,.3,tail.y);
         c+=vec3(.45,-.141,-.14)*rear*spec.z*(.8+.42*flake);
         #ifdef STREET
@@ -223,9 +300,11 @@ function prints(scene){
       varying float alpha;
       void main(){
         float q=abs(offset);
-        float ridge=smoothstep(.54,.75,q);
+        float ridge=smoothstep(.59,.78,q);
+        float rut=.26*exp(-550.*(q-.3)*(q-.3));
+
         vec3 color=mix(vec3(.048,.068,.115),vec3(.82,.89,1.),ridge);
-        gl_FragColor=vec4(color,alpha*(1.-smoothstep(.75,1.,q))*(1.-.18*ridge));
+        gl_FragColor=vec4(color,alpha*(1.-smoothstep(.75,1.,q))*(1.-.36*ridge-rut));
       }`
   })
   const mesh=new THREE.Mesh(geometry,material)
@@ -263,27 +342,31 @@ function spray(scene){
   const cap=260
   const g=new THREE.BufferGeometry()
   const p=new THREE.BufferAttribute(new Float32Array(cap*3),3).setUsage(THREE.DynamicDrawUsage)
-  const info=new THREE.BufferAttribute(new Float32Array(cap*2),2).setUsage(THREE.DynamicDrawUsage)
+  const info=new THREE.BufferAttribute(new Float32Array(cap*3),3).setUsage(THREE.DynamicDrawUsage)
   g.setAttribute('position',p)
   g.setAttribute('info',info)
   const m=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms:{height:{value:700}},
     vertexShader:`
-      attribute vec2 info;
+      attribute vec3 info;
       uniform float height;
       varying float opacity;
+      varying float warm;
       void main(){
         vec4 v=modelViewMatrix*vec4(position,1.);
         gl_Position=projectionMatrix*v;
         gl_PointSize=clamp(info.x*height*projectionMatrix[1][1]/max(1.,-v.z),1.,180.);
+        warm=info.z;
         opacity=info.y*smoothstep(1.,2.5,-v.z);
       }`,
     fragmentShader:`
       varying float opacity;
+      varying float warm;
       void main(){
         vec2 q=2.*gl_PointCoord-1.;
-        float a=1.-smoothstep(.04,1.,dot(q,q));
-        gl_FragColor=vec4(.9,.95,1.,opacity*a*a);
+        float a=1.-smoothstep(.01,1.,dot(q,q));
+        vec3 tint=mix(vec3(.78,.868,.99),vec3(1.,.515,.39),warm);
+        gl_FragColor=vec4(tint,opacity*a*a);
       }`
   })
   const particles=new THREE.Points(g,m)
@@ -300,9 +383,9 @@ function spray(scene){
     info.needsUpdate=true
   }
   reset()
-  function tick(dt,x,z,c,s,d,amount){
+  function tick(dt,x,z,c,s,d,amount,braking){
     const rand=Math.random
-    count+=Math.min(dt,.1)*amount*115
+    count+=Math.min(dt,.1)*amount*145
     while(count>=1){
       count--
       const side=(head%2?1:-1)
@@ -312,8 +395,9 @@ function spray(scene){
       e.x=x+side*.82*c;e.z=z-side*.82*s;e.y=.115
       e.vx=scatter*c+back*s;e.vz=back*c-scatter*s;e.vy=.38+rand()*(chunk?3.9:1.2)
       e.life=e.max=chunk?.61:.84+rand()*.56
-      e.size=chunk?.014+.035*rand():.49+.54*rand()
-      e.alpha=chunk?.84:amount*.34
+      e.size=chunk?.024+.045*rand():.53+.58*rand()
+      e.alpha=chunk?.91:amount*.39
+      e.tint=chunk?.12:braking?.87:.43
       e.grav=chunk?10:.79
       head=(head+1)%cap
     }
@@ -325,7 +409,7 @@ function spray(scene){
       if(e.y<0)e.life=0
       const t=Math.max(0,e.life/e.max)
       p.setXYZ(i,e.x,e.y,e.z)
-      info.setXY(i,e.size*(1.24-t),e.alpha*t)
+      info.setXYZ(i,e.size*(1.37-t),e.alpha*t,e.tint*t*t*t)
     }
     p.needsUpdate=info.needsUpdate=true
   }
@@ -335,14 +419,34 @@ function spray(scene){
 export function createSnow(scene,track){
   const iceMap=ice(scene,track),trail=prints(scene),plume=spray(scene)
   function reset(){trail.reset();plume.reset()}
-  function update(dt,d,model,braking){
+  function update(dt,d,model,braking,run){
     const s=Math.sin(d.yaw),c=Math.cos(d.yaw),sedan=model==='E34',axle=sedan?1.39:1.28
     const x=d.x+axle*s,z=d.z+axle*c
     const drift=Math.min(1,Math.abs(d.slip)*1.7)
     iceMap.car.value.set(d.x,d.z,c,-s)
     iceMap.spec.value.set(sedan?2.32:2.14,axle,braking?1.18:.69)
-    trail.mark(x,z,c,s,track ? .07+drift*.52:.28+drift*.21)
-    plume.tick(dt,x,z,c,s,d,Math.min(1,Math.abs(d.speed)/10)*(track ? .012+.69*drift:.19+.81*drift))
+    if(track&&run){
+      const gate=run.gates.find(g=>g.s>run.along-6)
+      if(gate)iceMap.arch.value.set(gate.side,gate.s,gate.half,THREE.MathUtils.smoothstep(run.along-gate.s,-116,-62))
+      else iceMap.arch.value.w=0
+      iceMap.bayLight.value.z=THREE.MathUtils.smoothstep(run.along-track.length,-135,-74)
+      iceMap.bayLight.value.w=run.park?.inside&&run.park.aligned?1:0
+      const lights=iceMap.headlights.value
+      let nearest=65
+      lights.y=10000
+      for(const npc of run.traffic){
+        const distance=Math.abs(npc.s-run.along)
+        const gap=Math.min(distance,track.length-distance)
+        if(gap>=nearest)continue
+        const pos=track.at(npc.s,npc.side)
+        lights.set(pos.x,pos.z,Math.cos(pos.h),Math.sin(pos.h))
+        nearest=gap
+      }
+    }
+    trail.mark(x,z,c,s,track ? .085+drift*.58:.28+drift*.21)
+    const banks=track&&run?THREE.MathUtils.smoothstep(Math.abs(run.pos.side),track.width-2.85,track.width-1.3):0
+    const intensity=track ? .078+.84*drift+.36*banks : .19+.81*drift
+    plume.tick(dt,x,z,c,s,d,Math.min(1,Math.abs(d.speed)/10)*Math.min(1,intensity),braking)
   }
-  return {update,reset}
+  return {update,reset,mirror:iceMap.mirror,resolution:iceMap.resolution}
 }

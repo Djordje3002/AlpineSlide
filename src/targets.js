@@ -1,3 +1,4 @@
+import {reflectObjects} from './reflection.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {bay,gatesFor} from './precision.js'
@@ -70,6 +71,7 @@ function arch(group,track,g){
     chevron(box,i%2?lamp:cream,x,z,1.25)
   }
   finish()
+  reflectObjects(root)
   return {root,lamp,wash}
 }
 

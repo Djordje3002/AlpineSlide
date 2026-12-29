@@ -1,6 +1,6 @@
 # Alpine Slide
 
-[Play Alpine Slide on GitHub Pages](https://djordje3002.github.io/AlpineSlide/?v=4)
+[Play Alpine Slide on GitHub Pages](https://djordje3002.github.io/AlpineSlide/?v=5)
 
 Pick a red 1989 BMW M3 (E30) or a blue 1993 BMW M5 (E34) and drive a closed street circuit through a snow-covered village. Watch for the reindeer overhead. Each car has its own steering response, grip and engine sound.
 
@@ -51,6 +51,10 @@ Hold the gas and steer left or right. Tap the handbrake to tighten the arc. Rele
 | Midnight run | 60 s | Score 12,500 drift points |
 
 Long slides build a multiplier up to 4×. Impacts cost the chain, while points already earned stay on the board. After clearing a goal, keep drifting for a personal best. Challenge records and preferences stay in this browser.
+
+## Winter lighting
+
+Both cars have reflective paint, layered glass, glowing rear lenses and cold exhaust. Soft light from shopfronts and decorated bridges falls across the icy streets. A low-resolution mirrored camera draws passing vehicles and drift gates on the road. The game automatically reduces rendering resolution under sustained load and skips that extra camera at the lowest setting. The browser’s reduced motion preference disables peripheral speed blur.
 
 ## Run locally
 

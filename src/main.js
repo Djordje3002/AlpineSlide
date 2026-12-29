@@ -1,3 +1,5 @@
+import {reflectObjects,winterMirror} from './reflection.js'
+import {createLens} from './lens.js'
 import {itineraries,route,wrap,clamp} from './routes.js'
 import {newTour,stepTour,needed,retry,HOLD,bay,gatesFor} from './precision.js'
 import {roadView,followRoad} from './roadview.js'
@@ -24,6 +26,7 @@ try{
   choose('load','WebGL 2 is unavailable. Enable hardware acceleration and reload.')
   throw e
 }
+const lens=createLens(renderer),mirror=winterMirror(renderer)
 const plaza=new T.Group(),holiday=new T.Group()
 scene.add(plaza,holiday)
 const sky=atmosphere(scene),village=createVillage(plaza),festive=createFestive(holiday),snow=createSnow(plaza)
@@ -39,9 +42,12 @@ scene.add(zone)
 const audio=soundEngine(), d=createDriver()
 const cars=[['E30','BMW M3','1989','#ec3026'],['E34','BMW M5','1993','#238bd5']].map(([model,name,year,color])=>{
   const car=createCar(model,color)
+  reflectObjects(car.group)
   scene.add(car.group)
   return {...car,model,name,year}
 })
+reflectObjects(holiday)
+scene.children.filter(o=>o.isLight).forEach(reflectObjects)
 const key='alpine-slide.v1'
 let data={}
 try{data=JSON.parse(localStorage.getItem(key))||{}}catch{}
@@ -318,9 +324,29 @@ function hud(){
   if(!street)choose('combo',run.chain>.2?run.multiplier+'×  ·  '+run.chain.toFixed(1)+' s'+(level===3&&run.zone?'  +':''):'')
   if(msgTime<=0)choose('call','')
 }
+// Reduce resolution in small steps on sustained GPU load. Ignore the
+// first frames after a load or resize so shader compilation cannot trigger it.
+let quality=1,frameSum=0,frameCount=0,warmup=45
+let lastPresent=performance.now()
+function adapt(){
+  const present=performance.now()
+  const dt=(present-lastPresent)/1000
+  lastPresent=present
+  if(warmup>0){warmup--;return}
+  if(document.hidden||dt<=0||dt>.24)return
+  frameSum+=dt
+  if(++frameCount<90)return
+  const mean=frameSum/frameCount
+  frameSum=frameCount=0
+  if(mean>.027&&quality>.68){
+    quality=Math.max(.68,quality-.16)
+    resize()
+  }
+}
 function resize(){
+  warmup=45
   const w=innerWidth,h=innerHeight
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.8,Math.sqrt(2750000/(w*h))))
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.8,Math.sqrt(2750000/(w*h)))*quality)
   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
 }
 window.addEventListener('resize',resize)
@@ -401,12 +427,15 @@ function frame(now){
   car.update(moving||state==='menu'?dt:0,d.speed,d.steer,braking,d.slip,street&&state!=='menu'?d:undefined)
   const streetActive=street&&state!=='menu'
   const surface=streetActive?road.snow:snow
-  surface.update(moving?dt:0,d,car.model,braking)
+  surface.update(moving?dt:0,d,car.model,braking,streetActive?run:null)
   viewpoint(dt)
   if(streetActive){road.village(time,camera);road.updateTargets(run,time)}
   else village(time,camera)
   sky(time,canvas.height,camera);festive(time,camera)
+  mirror(scene,camera,surface,quality>.7)
   renderer.render(scene,camera)
+  lens(moving?Math.abs(d.speed):0)
+  adapt()
   $('load').hidden=true
   requestAnimationFrame(frame)
 }

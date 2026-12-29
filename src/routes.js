@@ -3,26 +3,25 @@
 // Each vertex is [x, z, turn radius]. Preserve the straight on either side
 // of the timing line for approach and precision parking.
 const plans=[
-  // Old Town • paired doglegs through the market and a wide outside sweep.
+  // Market bridge, bakery S-turns and a winding riverside promenade.
   [
-    [0,-191,53],[144,-191,53],[229,-111,48],[315,-111,44],
-    [426,-214,41],[502,-123,51],[502,83,52],[376,188,49],
-    [277,86,40],[186,86,42],[99,185,45],[0,185,47]
+    [0,-166,71],[129,-198,119],[227,-110,95],[313,-135,97],
+    [414,-235,92],[515,-127,87],[478,-12,129],[516,93,85],
+    [384,196,98],[278,84,98],[190,104,92],[103,205,82],[0,163,67]
   ],
-  // Lake District • a western loop, two peninsulas and the double apex home.
+  // Quayside esses, a sweeping peninsula, then a double apex back into town.
   [
-    [0,-188,55],[-158,-188,47],[-221,-280,40],[-137,-403,70],
-    [20,-355,66],[115,-424,55],[280,-424,63],[374,-305,46],
-    [206,-213,37],[336,-94,50],[336,54,61],[238,180,49],
-    [139,77,39],[82,192,36],[0,187,39]
+    [0,-174,76],[-143,-205,147],[-235,-287,78],[-138,-399,87],
+    [5,-346,132],[125,-436,109],[242,-388,104],[351,-418,73],
+    [388,-310,47],[202,-225,78],[354,-102,81],[310,-10,70],
+    [345,72,67],[242,189,55],[145,81,52],[75,195,52],[0,168,39]
   ],
-  // North Pass • back-to-back climbing switchbacks and a descending slalom.
+  // Rapid switchbacks around the granite ridges and a descending slalom.
   [
-    [0,-181,42],[187,-181,49],[274,-268,33],[14,-268,36],
-    [-87,-385,36],[141,-385,44],[224,-458,38],[354,-458,54],
-    [448,-344,39],[359,-244,42],[455,-148,35],[308,-36,42],
-    [431,82,37],[366,178,43],[247,60,39],[176,183,43],
-    [0,183,50]
+    [0,-161,66],[120,-155,95],[266,-255,46],[127,-308,65],[28,-258,94],
+    [-100,-355,57],[6,-421,62],[117,-370,100],[226,-469,105],[353,-464,94],
+    [455,-347,73],[350,-250,49],[462,-148,71],[314,-42,72],
+    [445,76,75],[362,184,55],[241,61,63],[178,181,48],[89,147,45],[0,166,44]
   ]
 ]
 export const itineraries=[
@@ -41,7 +40,7 @@ export function route(id){
     const len=Math.hypot(to[0]-last[0],to[1]-last[1])
     pieces.push({s:length,len,x:last[0],z:last[1],h:heading(last,to),k:0})
     // Keep cross streets clear of the finish parking manoeuvre.
-    if(len>74)junctions.push(length+len*(length===0?.6:to[0]===0&&to[1]===0?.4:.5))
+    if(len>32&&length>0&&(to[0]!==0||to[1]!==0))junctions.push(length+len*.5)
     length+=len
   }
   for(let i=0;i<plan.length;i++){
@@ -55,7 +54,7 @@ export function route(id){
     last=offset(p,b,t)
   }
   line([0,0])
-  const width=id===0?7.2:6.6
+  const width=[7.55,7.35,7.2][id]
   function at(distance,side=0){
     let s=distance
     if(s<0 || s>=length)s=(s%length+length)%length

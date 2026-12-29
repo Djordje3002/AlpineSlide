@@ -1,3 +1,4 @@
+import {populate,advanceTraffic} from './traffic.js'
 import {streetRun,driveStreet,recover} from './street.js'
 import {wrap,clamp} from './routes.js'
 
@@ -28,11 +29,14 @@ export const bay={s:-22,x:2.6,halfWidth:2.42,halfLength:4.65}
 export const needed=id=>id+1
 export const HOLD=.72
 export function newTour(track){
-  return Object.assign(streetRun(track),{
+  const run=Object.assign(streetRun(track),{
+    traffic:populate(track),trafficTime:0,contact:0,
     gates:gatesFor(track),target:needed(track.id),hits:0,perfect:0,streak:0,
     parked:0,parking:false,parkBonus:0,lastSlide:-Infinity,signal:null,
     parkingQuality:0,missed:null,stunt:false
   })
+  advanceTraffic(run,{slip:0},0)
+  return run
 }
 export function retry(run,d,gate=null){
   const s=gate?Math.max(0,gate.s-75):run.parking?run.track.length-94:Math.max(0,run.along)
@@ -87,6 +91,7 @@ export function stepTour(run,d,dt,input,model){
   // Crossing the timing line is not a finish. Overshoots can reverse or
   // reset to the final approach without repeating the entire circuit.
   run.done=run.won=false
+  if(advanceTraffic(run,d,dt))run.signal={name:"Traffic  ·  Keep right"}
   for(const g of run.gates){
     if(!g.result&&before<g.s&&run.along>=g.s)award(run,g,d,model)
   }

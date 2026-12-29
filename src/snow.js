@@ -1,3 +1,4 @@
+import {crossing} from './bridge.js'
 import * as THREE from 'three'
 
 // Mipmapped ice grain and a few half-filled tracks from earlier runs.
@@ -180,8 +181,14 @@ function ice(scene,track){
     g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx)
     g.setAttribute('tangentXZ',new THREE.Float32BufferAttribute(tangent,2))
     scene.add(new THREE.Mesh(g,material))
-    const base=new THREE.Mesh(new THREE.PlaneGeometry(1500,1500),new THREE.MeshLambertMaterial({color:0xb1c5e8}))
-    base.rotation.x=-Math.PI/2;base.position.y=-.07;scene.add(base)
+    const {start,end,bank}=crossing
+    const ground=new THREE.MeshLambertMaterial({color:0xb1c5e8})
+    function patch(x1,x2,z1,z2){
+      const m=new THREE.Mesh(new THREE.PlaneGeometry(x2-x1,z2-z1),ground)
+      m.rotation.x=-Math.PI/2;m.position.set((x1+x2)*.5,-.07,(z1+z2)*.5);scene.add(m)
+    }
+    patch(-750,750,-750,-end);patch(-750,750,-start,750)
+    patch(-750,-bank,-end,-start);patch(bank,750,-end,-start)
     return uniforms
   }
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(184,184),material)

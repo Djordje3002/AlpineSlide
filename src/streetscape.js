@@ -1,9 +1,12 @@
+import {bridge,crossing} from './bridge.js'
 import * as T from 'three'
 import {gatesFor} from './precision.js'
 
 export function buildStreet(track,kit){
   const {scene,world,put,bulb,chalet,church,pool,tree,random,iron,white,bright,painting}=kit
   const {width:w,length:L,at,junctions,turns,id}=track
+  const onBridge=(s,r=1)=>s>crossing.start-r&&s<crossing.end+r
+  bridge(track,kit)
   const pi=Math.PI
   const gates=gatesFor(track)
   const overhead=s=>s>65&&s<L-65&&gates.every(g=>Math.abs(g.s-s)>9)
@@ -175,9 +178,34 @@ export function buildStreet(track,kit){
       bulb(0,2.12,.08,0xffbc44,1.15)
     }
   }
+  // Small groups at the apexes watch from behind the snowbanks.
+  const coats=[0xe94b35,0x2690aa,0xffbb29,0x5c5190,0x2c7356]
+  for(const t of turns){
+    const side=Math.sign(t.k)
+    const section=t.s+t.len*.48
+    for(let k=0;k<6;k++){
+      const s=section+(k-2.5)*1.22
+      if(Math.abs(s-Math.round(s/22)*22)<1||nearSide(s,7))continue
+      place(s,side*(w+2.28),-side*1.22)
+      const jacket=coats[(t.index*2+k)%5],cap=coats[(t.index+k+3)%5]
+      const h=.96+.11*Math.sin(k*2)
+      for(const a of [-1,1]){
+        put('box',iron,a*.125,.44,0,.18,.85,.24)
+        const wave=k%2===0||a===1
+        put('box',jacket,.329*a,h+(wave?.34:.079),0,.17,.55,.21,a*(wave?-.45:.46))
+        put('ball',iron,.44*a,h+(wave?.61:-.14),0,.106,.118,.111)
+      }
+      put('box',jacket,0,h,0,.52,.64,.37)
+      put('pole',white,0,h+.27,0,.269,.115,.26)
+      put('ball',k%3?0xffbb8f:0xbb7754,0,h+.49,0,.2,.229,.2)
+      put('pole',cap,0,h+.66,0,.24,.171,.24)
+      put('ball',white,0,h+.81,0,.092,.092,.092)
+      if(k%2===0)put('box',cap,0,h+.71,.17,1.15,.17,.065)
+    }
+  }
   // White verges, raised pavements and amber reflectors mark the drivable edge.
   for(let s=0;s<L;s+=3){
-    if(nearSide(s,4.5))continue
+    if(onBridge(s)||nearSide(s,4.5))continue
     for(const side of [-1,1]){
       place(s,side*(w+1.45))
       put('box',0x9eaac4,0,.036,0,1.84,.19,4.3)
@@ -192,7 +220,7 @@ export function buildStreet(track,kit){
   let number=0
   for(let s=0;s<L-4;s+=22){
     const urban=district(s)
-    if(nearSide(s,5.5))continue
+    if(onBridge(s,7)||nearSide(s,5.5))continue
     for(const side of [-1,1]){
       place(s,side*(w+1.7))
       put('pole',iron,0,2.68,0,.085,5.36,.085)
@@ -221,7 +249,7 @@ export function buildStreet(track,kit){
     const urban=district(s)
     for(const side of [-1,1]){
       const inner=at(s).k*side>0
-      if(nearSide(s,11)||(side===-1&&s===32))continue
+      if(onBridge(s,9)||nearSide(s,11)||(side===-1&&s===0))continue
       if(waterfront(s,side))continue
       if(id===2&&!urban&&!inner){
         place(s,side*(w+18))

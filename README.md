@@ -1,6 +1,6 @@
 # Alpine Slide
 
-[Play Alpine Slide on GitHub Pages](https://djordje3002.github.io/AlpineSlide/?v=3)
+[Play Alpine Slide on GitHub Pages](https://djordje3002.github.io/AlpineSlide/?v=4)
 
 Pick a red 1989 BMW M3 (E30) or a blue 1993 BMW M5 (E34) and drive a closed street circuit through a snow-covered village. Watch for the reindeer overhead. Each car has its own steering response, grip and engine sound.
 
@@ -10,9 +10,13 @@ Drive the straights, drift through the gold gates and park in the blue bay. The 
 
 | Route | Distance | Bends | Gates to qualify |
 | --- | ---: | ---: | ---: |
-| Old Town | 1.73 km | 12 | 1 of 4 |
-| Lake District | 2.21 km | 15 | 2 of 5 |
-| North Pass | 2.58 km | 17 | 3 of 6 |
+| Old Town | 1.68 km | 13 | 1 of 4 |
+| Lake District | 2.16 km | 17 | 2 of 5 |
+| North Pass | 2.48 km | 20 | 3 of 6 |
+
+Each circuit opens on a 64 m river bridge. Look for the red arch in Old Town, the suspension towers at Lake District and the timber trusses on North Pass. More than 70% of each road follows a curve. The navigation cue changes before you leave the current bend so you can set up the next one.
+
+Keep right for oncoming taxis, vans and cars carrying Christmas trees. Drivers move toward the shoulder at drift gates and when you slide wide. A collision costs speed and breaks your streak.
 
 Brake before the bend. Steer into the turn and tap **Space** or **Drift** to loosen the rear wheels. Ease back onto the throttle to hold the slide. Countersteer to straighten up.
 

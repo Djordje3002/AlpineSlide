@@ -6,11 +6,12 @@ export function streetRun(track){
   return {track,stage:track,score:0,chain:0,multiplier:1,done:false,won:false,
     time:0,along:0,furthest:0,progress:0,cornerTime:0,corner:null,
     collected:new Set(),loose:0,drifting:false,bank:0,turnRate:0,kick:0,
-    pos:track.at(0),invalid:0,hand:false,throttle:0,pedal:0,reverseDelay:0,slipRate:0}
+    pos:{...track.at(0),side:0},invalid:0,hand:false,throttle:0,pedal:0,reverseDelay:0,slipRate:0}
 }
 export function recover(run,d){
   const s=clamp(run.along,0,run.track.length-1)
   const p=run.track.at(s)
+  p.side=0
   d.reset(p.x,p.z,-p.h)
   d.accel=d.lateral=d.yawRate=0
   Object.assign(run,{throttle:0,pedal:0,reverseDelay:0,slipRate:0,pos:p,along:s,bank:0,kick:0,turnRate:0,hand:false,invalid:1,cornerTime:0,chain:0,multiplier:1})

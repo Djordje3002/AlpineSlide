@@ -1,4 +1,4 @@
-import {itineraries,route,wrap} from './routes.js'
+import {itineraries,route,wrap,clamp} from './routes.js'
 import {newTour,stepTour,needed,retry,HOLD,bay,gatesFor} from './precision.js'
 import {roadView,followRoad} from './roadview.js'
 import * as T from 'three'
@@ -49,10 +49,10 @@ let records=Array.from(stages,(_,i)=>Number(data.scores?.[i])||0)
 let cleared=Array.from(stages,(_,i)=>!!data.cleared?.[i])
 let level=stages[data.level]?Number(data.level):0, carIndex=data.car===1?1:0, sound=data.sound!==false
 let street=data.mode!=='practice',course=itineraries[data.course]?Number(data.course):0
-const scores=itineraries.map((_,i)=>Number(data.gateScores?.[i])||0)
-const laps=itineraries.map((_,i)=>Number(data.parkTimes?.[i])||0)
+const scores=itineraries.map((_,i)=>Number(data.riverScores?.[i])||0)
+const laps=itineraries.map((_,i)=>Number(data.riverTimes?.[i])||0)
 function save(){
-  try{localStorage.setItem(key,JSON.stringify({...data,scores:records,cleared,level,car:carIndex,sound,mode:street?"street":"practice",course,gateScores:scores,parkTimes:laps}))}catch{}
+  try{localStorage.setItem(key,JSON.stringify({...data,scores:records,cleared,level,car:carIndex,sound,mode:street?"street":"practice",course,riverScores:scores,riverTimes:laps}))}catch{}
 }
 let car,run,state,angle=0,shake=0,time=0,acc=0,msgTime=0
 let keys={},touches=new Map()
@@ -115,7 +115,7 @@ function start(){
     const track=road.track
     road.group.visible=true
     road.snow.reset()
-    const park=track.at(32,-12)
+    const park=track.at(6,-14)
     holiday.position.set(park.x,0,park.z)
     run=newTour(track)
     d.reset(2.6,0,0);run.pos=track.locate(d.x,d.z,0);angle=shake=acc=0
@@ -182,7 +182,7 @@ function pause(){
 }
 function instructions(){
   if(street)return overlay('Winter Drift Club','Street driving',
-    '<p>Use <b>WASD</b> or arrows. Brake before a turn, steer in and tap <b>Space</b> or <b>Drift</b> to slide.</p><p>Pass between the gold poles at 10° or more. For <b>Perfect</b>, stay centered at 18–49° above 40 km/h. Chain gates for bonus points.</p><p>At the end, align the whole car in the blue bay and hold the handbrake. Slide into place for a bonus.</p><p><b>G</b> retries a missed gate · <b>F</b> resets the car · <b>R</b> restarts · <b>Esc</b> pauses</p>',
+    '<p>Use <b>WASD</b> or arrows. Brake before a turn, steer in and tap <b>Space</b> or <b>Drift</b> to slide.</p><p>Keep right for oncoming traffic. Pass between the gold poles at 10° or more. For <b>Perfect</b>, stay centered at 18–49° above 40 km/h. Chain gates for bonus points.</p><p>At the end, align the whole car in the blue bay and hold the handbrake. Slide into place for a bonus.</p><p><b>G</b> retries a missed gate · <b>F</b> resets the car · <b>R</b> restarts · <b>Esc</b> pauses</p>',
     'Got it',()=>panel.close(),false)
   overlay('Winter Drift Club','How to drift',
   '<p>Hold <b>W</b> to accelerate and <b>A / D</b> to steer. Arrow keys work too. Use <b>S</b> to brake or reverse.</p><p>Tap <b>Space</b> for a tighter slide. On a phone, hold Gas and a direction together, then tap Drift.</p><p>Longer slides build a 4× multiplier. Avoid the tree and snowbanks. Beat the goal before time runs out.</p><p><b>Esc</b> pauses · <b>R</b> restarts</p>',
@@ -252,8 +252,10 @@ function progressText(){
 }
 function streetHUD(){
   const r=run.track
-  const next=r.turns.find(t=>t.end+3>run.along)
-  const delta=next?Math.max(0,next.s-run.along):r.length-run.along
+  // Preview the exit while there is still time to set up a linked turn.
+  const lead=clamp(Math.abs(d.speed)*1.24,9,36)
+  const next=r.turns.find(t=>t.end-Math.min(t.len*.51,lead)>run.along)
+  const delta=next?Math.max(0,next.s-run.along):r.length-run.along-22
   const wrong=run.along< -8||Math.abs(wrap(d.yaw+d.slip+run.pos.h))>1.8
   const gate=run.gates.find(g=>!g.result&&g.s>=run.along)
   const target=gate&&gate.s-run.along<78&&next===gate.turn

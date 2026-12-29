@@ -14,6 +14,9 @@ export function atmosphere(scene) {
     vertexShader:`varying vec3 p; void main(){p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 p;
       uniform float now;
+      float ridge(float u){
+        return 1.-abs(2.*fract(u)-1.);
+      }
       void main(){
         vec3 v=normalize(p);
         float h=max(0.,v.y);
@@ -29,6 +32,19 @@ export function atmosphere(scene) {
         float d=distance(v,moon);
         c+=vec3(.9,.83,.64)*(.18*exp(-24.*d)+.135*exp(-5.*d));
         c=mix(c,vec3(1.,.943,.806),1.-smoothstep(.032,.034,d));
+        // Two continuous alpine silhouettes beyond the last row of trees.
+        if(v.y<.24){
+          float a=atan(v.x,-v.z)*.15915494;
+          float farPeak=.059+.091*ridge(15.*a+.42)+.035*ridge(33.*a)+.012*ridge(81.*a+.5);
+          float spine=farPeak+.008*ridge(143.*a+.2);
+          float face=ridge(a*55.+h*5.)*.13;
+          float cap=smoothstep(.114,.123,h+.027*ridge(a*62.-h*3.)+.007*ridge(a*141.));
+          vec3 rock=mix(vec3(.324,.374,.561),vec3(.772,.733,.805),cap)+face;
+          rock=mix(vec3(.561,.618,.754),rock,smoothstep(.012,.135,h));
+          c=mix(c,rock,1.-smoothstep(spine-.001,spine+.001,v.y));
+          float foothill=.028+.062*ridge(10.*a+.1)+.025*ridge(29.*a+.41)+.008*ridge(a*89.);
+          c=mix(c,vec3(.316,.388,.567)+.072*ridge(39.*a+h*3.),1.-smoothstep(foothill-.002,foothill+.002,v.y));
+        }
         gl_FragColor=vec4(c,1.);
       }`
   }))
@@ -36,7 +52,7 @@ export function atmosphere(scene) {
   const backdrop=new T.Group();backdrop.add(sky);scene.add(backdrop)
   const s=[],starlight=[]
   for(let i=0;i<2000;i++){
-    let a=Math.random()*6.283,b=Math.random()*1.35+.12
+    let a=Math.random()*6.283,b=Math.random()*1.33+.21
     const glow=.19+.79*Math.pow(Math.random(),3);starlight.push(glow,.95*glow,.84*glow)
     s.push(Math.cos(a)*180*Math.cos(b),180*Math.sin(b),Math.sin(a)*180*Math.cos(b))
   }

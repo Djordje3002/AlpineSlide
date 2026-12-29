@@ -1,3 +1,4 @@
+import {motorists} from './motorists.js'
 import {targets} from './targets.js'
 import * as T from 'three'
 import {createVillage} from './village.js'
@@ -11,7 +12,8 @@ export function roadView(scene,track){
   scene.add(group)
   const village=createVillage(group,track)
   const snow=createSnow(group,track)
-  const updateTargets=targets(group,track)
+  const signs=targets(group,track),cars=motorists(group,track)
+  const updateTargets=(run,t)=>{signs(run,t);cars(run)}
   const samples=[]
   for(let s=0;s<track.length;s+=3)samples.push(track.at(s))
   const xs=samples.map(p=>p.x),zs=samples.map(p=>p.z)

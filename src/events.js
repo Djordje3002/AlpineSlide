@@ -41,4 +41,5 @@ export function tick(run,d,dt) {
   run.won=run.progress+1e-6>=run.stage.goal
   run.remaining=Math.max(0,run.remaining-dt)
   run.done=run.remaining<1e-6
+  if(run.done)run.remaining=0
 }

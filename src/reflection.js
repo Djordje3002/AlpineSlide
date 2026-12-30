@@ -14,12 +14,13 @@ export function winterMirror(renderer){
   eye.layers.set(1)
   const flip=new T.Matrix4().makeScale(1,-1,1)
   const view=new T.Matrix4()
-  return (scene,camera,surface,enabled)=>{
+  return (scene,camera,surface,enabled,detail=false)=>{
     const {width,height}=renderer.domElement
     surface.mirror.value=enabled?target.texture:null
     surface.resolution.value.set(width,height,enabled?1:0)
     if(!enabled)return
-    target.setSize(Math.ceil(width/4),Math.ceil(height/4))
+    const divisor=detail?2:4
+    target.setSize(Math.ceil(width/divisor),Math.ceil(height/divisor))
     camera.updateMatrixWorld()
     // Reflect both bases so the mirrored camera keeps its handedness.
     view.multiplyMatrices(flip,camera.matrixWorld).multiply(flip)

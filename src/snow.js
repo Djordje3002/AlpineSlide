@@ -1,3 +1,4 @@
+import {tuning} from './tuning.js'
 import {bay} from './precision.js'
 import {crossing} from './bridge.js'
 import * as THREE from 'three'
@@ -10,7 +11,7 @@ function maps(){
   for(let i=0;i<data.length;i++)data[i]=rand()*256
   const grain=new THREE.DataTexture(data,n,n,THREE.RedFormat)
   grain.magFilter=THREE.LinearFilter
-  grain.minFilter=THREE.LinearMipMapLinearFilter
+  grain.minFilter=THREE.LinearMipmapLinearFilter
   grain.wrapS=grain.wrapT=THREE.RepeatWrapping
   grain.generateMipmaps=grain.needsUpdate=true
   const canvas=document.createElement('canvas')
@@ -40,7 +41,7 @@ function maps(){
 
 function ice(scene,track){
   const street=!!track
-  const uniforms={...maps(),mirror:{value:null},resolution:{value:new THREE.Vector3()},car:{value:new THREE.Vector4()},spec:{value:new THREE.Vector3()}}
+  const uniforms={mood:scene.parent?.userData.alpineLight??{value:new THREE.Vector3(1,0,0)},...maps(),mirror:{value:null},resolution:{value:new THREE.Vector3()},car:{value:new THREE.Vector4()},spec:{value:new THREE.Vector3()}}
   if(street){
     uniforms.headlights={value:new THREE.Vector4(0,10000,0,1)}
     uniforms.arch={value:new THREE.Vector4(-10000,0,0,0)}
@@ -73,7 +74,7 @@ function ice(scene,track){
       #endif
       varying vec2 p,roadUV;
       uniform vec4 car;
-      uniform vec3 spec;
+      uniform vec3 spec,mood;
       uniform sampler2D grain,tracks,mirror;
       uniform vec3 resolution;
       float soft(vec2 q){return exp(-dot(q,q));}
@@ -141,7 +142,7 @@ function ice(scene,track){
         // Faded paint with antialiased edges and grit over the markings.
         float aa=clamp(fwidth(u)*.76,.012,.27);
         float limit=${(track?.length??0).toFixed(3)}-s;
-        float parking=smoothstep(13.,17.,limit)*(1.-smoothstep(31.,36.,limit));
+        float parking=bayLight.z*smoothstep(13.,17.,limit)*(1.-smoothstep(31.,36.,limit));
         float marking=(1.-smoothstep(.083-aa,.083+aa,edge))*(1.-step(3.8,mod(s+1.,9.)));
         marking+=1.-smoothstep(.072-aa,.072+aa,abs(edge-w+.85));
         marking=marking*(1.-intersection)+crossing*step(.52,fract(u+.5))*step(edge,w-1.2);
@@ -208,7 +209,17 @@ function ice(scene,track){
           #endif
           c=mix(c,color,amount*reflectedScene.a);
         }
+        // Low sun on the ice. Break the glint with local grain and leave a
+        // broad soft shadow behind the car, aligned to the scene key light.
+        vec3 incident=normalize(vec3(view.x,-cameraPosition.y,view.y));
+        float glint=max(0.,dot(incident,normalize(vec3(.135,-.142,-1.))));
+        float sheen=pow(glint,92.)*(.44+.56*flake)+pow(glint,610.)*sparkle;
+        c+=sheen*(vec3(.27,.135,.05)*mood.x+vec3(.035,.09,.11)*mood.y+vec3(.32,.175,.08)*mood.z);
         vec2 v=p-car.xy;
+        vec2 shadowPoint=v+vec2(.66,.5);
+        vec2 aligned=abs(vec2(dot(shadowPoint,car.zw),dot(shadowPoint,vec2(-car.w,car.z))));
+        vec2 shade=max(aligned-vec2(.79,spec.x-.53),vec2(0.));
+        c*=1.-(.125+.061*mood.z-.044*mood.y)*soft(shade*2.34);
         vec2 q=vec2(dot(v,car.zw),dot(v,vec2(-car.w,car.z)));
         vec2 dist=abs(q);
         vec2 sd=max(dist-vec2(.68,spec.x-.38),vec2(0.));
@@ -238,7 +249,11 @@ function ice(scene,track){
         // Compress headlamp and streetlamp highlights without clipping.
         vec3 excess=max(vec3(0.),c-.77);
         c=min(vec3(.77),c)+excess/(1.+4.4*excess);
-        c=mix(c,vec3(.435,.519,.698),1.-exp(-.000112*dot(view,view)));
+        // Cooler sky irradiance under the aurora, rose highlights at sunrise.
+        vec3 haze=vec3(.439,.510,.686)+mood.y*vec3(-.117,-.090,-.102)+mood.z*vec3(.153,.106,.043);
+        float ambient=1.-smoothstep(.58,.95,max(c.r,c.g));
+        c*=1.+ambient*(mood.y*vec3(-.23,-.085,-.095)+mood.z*vec3(.19,.07,.012));
+        c=mix(c,haze,1.-exp(-.000112*dot(view,view)));
         gl_FragColor=vec4(c,1.);
       }`
   })
@@ -313,17 +328,18 @@ function prints(scene){
   scene.add(mesh)
   let px,pz,cx,sz,power,head,total
   function reset(){
+    coords.clearUpdateRanges()
     px=NaN
     head=total=0
     geometry.setDrawRange(0,0)
   }
   reset()
-  function mark(x,z,c,s,strength){
+  function mark(x,z,c,s,strength,trackHalf){
     const distance=(x-px)**2+(z-pz)**2
     if(distance<.035)return
     if(distance<16){
       let k=head*8
-      for(const wheel of [-.813,.813]){
+      for(const wheel of [-trackHalf,trackHalf]){
         for(const w of [wheel-.166,wheel+.166])coords.setXYZ(k++,px+w*cx,power,pz-w*sz)
         for(const w of [wheel-.166,wheel+.166])coords.setXYZ(k++,x+w*c,strength,z-w*s)
       }
@@ -417,19 +433,39 @@ function spray(scene){
 }
 
 export function createSnow(scene,track){
-  const iceMap=ice(scene,track),trail=prints(scene),plume=spray(scene)
-  function reset(){trail.reset();plume.reset()}
-  function update(dt,d,model,braking,run){
-    const s=Math.sin(d.yaw),c=Math.cos(d.yaw),sedan=model==='E34',axle=sedan?1.39:1.28
+  const iceMap=ice(scene,track)
+  function effects(){
+    const group=new THREE.Group()
+    scene.add(group)
+    const trail=prints(group),plume=spray(group)
+    return {group,trail,plume,reset(){trail.reset();plume.reset()}}
+  }
+  const live=effects()
+  let preview,lastTime
+  function reset(){live.reset();lastTime=undefined}
+  function update(dt,d,model,braking,run,reviewTime){
+    // Replay has a separate set of tracks so a scrub cannot draw a line
+    // across the live road. Start a fresh strip after a jump or rewind.
+    const reviewing=reviewTime!==undefined
+    if(reviewing){
+      preview??=effects()
+      dt=reviewTime-(lastTime??reviewTime)
+      if(lastTime===undefined||dt<0||dt>.13){preview.reset();dt=0}
+    }
+    lastTime=reviewTime
+    live.group.visible=!reviewing
+    if(preview)preview.group.visible=reviewing
+    const {trail,plume}=reviewing?preview:live
+    const s=Math.sin(d.yaw),c=Math.cos(d.yaw),{wheelbase,halfLength}=tuning(model),axle=wheelbase*.5
     const x=d.x+axle*s,z=d.z+axle*c
     const drift=Math.min(1,Math.abs(d.slip)*1.7)
     iceMap.car.value.set(d.x,d.z,c,-s)
-    iceMap.spec.value.set(sedan?2.32:2.14,axle,braking?1.18:.69)
+    iceMap.spec.value.set(halfLength-.04,axle,braking?1.18:.69)
     if(track&&run){
       const gate=run.gates.find(g=>g.s>run.along-6)
       if(gate)iceMap.arch.value.set(gate.side,gate.s,gate.half,THREE.MathUtils.smoothstep(run.along-gate.s,-116,-62))
       else iceMap.arch.value.w=0
-      iceMap.bayLight.value.z=THREE.MathUtils.smoothstep(run.along-track.length,-135,-74)
+      iceMap.bayLight.value.z=run.free?0:THREE.MathUtils.smoothstep(run.along-track.length,-135,-74)
       iceMap.bayLight.value.w=run.park?.inside&&run.park.aligned?1:0
       const lights=iceMap.headlights.value
       let nearest=65
@@ -443,7 +479,9 @@ export function createSnow(scene,track){
         nearest=gap
       }
     }
-    trail.mark(x,z,c,s,track ? .085+drift*.58:.28+drift*.21)
+    const halfTrack=model==='W201'?.776:.813
+    const pressure=braking?Math.min(.19,Math.abs(d.speed)*.014):0
+    trail.mark(x,z,c,s,(track ? .085+drift*.58:.28+drift*.21)+pressure,halfTrack)
     const banks=track&&run?THREE.MathUtils.smoothstep(Math.abs(run.pos.side),track.width-2.85,track.width-1.3):0
     const intensity=track ? .078+.84*drift+.36*banks : .19+.81*drift
     plume.tick(dt,x,z,c,s,d,Math.min(1,Math.abs(d.speed)/10)*Math.min(1,intensity),braking)

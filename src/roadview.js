@@ -3,7 +3,6 @@ import {targets} from './targets.js'
 import * as T from 'three'
 import {createVillage} from './village.js'
 import {createSnow} from './snow.js'
-import {clamp} from './routes.js'
 
 // Only one road is kept in GPU memory. The smaller plaza stays ready for
 // the garage camera and the five original practice events.
@@ -12,8 +11,13 @@ export function roadView(scene,track){
   scene.add(group)
   const village=createVillage(group,track)
   const snow=createSnow(group,track)
-  const signs=targets(group,track),cars=motorists(group,track)
-  const updateTargets=(run,t)=>{signs(run,t);cars(run)}
+  const event=new T.Group()
+  group.add(event)
+  const signs=targets(event,track),cars=motorists(event,track)
+  const updateTargets=(run,t)=>{
+    event.visible=!run.free
+    if(event.visible){signs(run,t);cars(run)}
+  }
   const samples=[]
   for(let s=0;s<track.length;s+=3)samples.push(track.at(s))
   const xs=samples.map(p=>p.x),zs=samples.map(p=>p.z)
@@ -37,6 +41,12 @@ export function roadView(scene,track){
   function drawMap(canvas,d,run){
     const c=canvas.getContext('2d')
     c.clearRect(0,0,300,300);c.drawImage(map,0,0)
+    if(run.along>0){
+      const travelled=Math.floor(Math.min(run.along,track.length)/3)
+      c.beginPath()
+      for(let i=0;i<=travelled&&i<samples.length;i++)c.lineTo(x(samples[i]),y(samples[i]))
+      c.lineWidth=6;c.strokeStyle='#64f9d2';c.stroke()
+    }
     for(const gate of run.gates){
       c.beginPath();c.arc(x(gate.p),y(gate.p),9,0,Math.PI*2)
       c.fillStyle=gate.result==='miss'?'#eb6552':gate.result?'#68fbb9':'#ffdf66'
@@ -61,29 +71,4 @@ export function roadView(scene,track){
     for(const r of resources)r.dispose()
   }
   return {track,group,dispose,snow,village,drawMap,updateTargets}
-}
-
-export function followRoad(camera,d,run,angle,portrait,shake){
-  const v=Math.abs(d.speed)
-  const s=Math.sin(angle),c=Math.cos(angle)
-  const arm=6.55+v*.044+(portrait?1.68:0)
-  const bank=clamp((d.lateral||0)/17,-1,1)
-  const pitch=clamp((d.accel||0)/17,-1,1)
-  const remaining=run.track.length-run.along-22
-  const park=run.parking?1-T.MathUtils.smoothstep(remaining,8,32):0
-  let x=d.x+arm*s,z=d.z+arm*c
-  const p=run.track.locate(x,z,run.along)
-  // Slide the camera along the road instead of through houses or lamp posts.
-  const overflow=p.side-clamp(p.side,-run.track.width+.35,run.track.width-.35)
-  x-=overflow*Math.cos(p.h);z-=overflow*Math.sin(p.h)
-  const retract=clamp(1-Math.hypot(d.x-x,d.z-z)/arm,0,1)
-  const ahead=(4.6+v*.033)*(1-retract)**2
-  const px=T.MathUtils.lerp(x,d.x*.77+2.6*.23,park)
-  const pz=T.MathUtils.lerp(z,d.z+3.6,park)
-  camera.position.set(px,T.MathUtils.lerp(2.54+v*.028+retract*4.8+shake-.1*pitch,portrait?15:12,park),pz)
-  camera.lookAt(T.MathUtils.lerp(d.x-s*ahead+bank*c*.56,d.x*.75+2.6*.25,park),
-    .61*(1-park),T.MathUtils.lerp(d.z-c*ahead-bank*s*.56,d.z+clamp((22-d.z)*.4,-2.2,2.2),park))
-  camera.rotateZ(-bank*.022*(1-park))
-  camera.fov=T.MathUtils.lerp((portrait?69:55)+Math.min(v,40)*.37,portrait?71:60,park)
-  camera.updateProjectionMatrix()
 }

@@ -1,3 +1,4 @@
+import {tuning} from './tuning.js'
 import {populate,advanceTraffic} from './traffic.js'
 import {streetRun,driveStreet,recover} from './street.js'
 import {wrap,clamp} from './routes.js'
@@ -51,7 +52,7 @@ function award(run,g,d,model){
   const angle=Math.abs(d.slip)
   const crossed=Math.abs(run.pos.side-g.side)
   const yaw=wrap(-d.yaw-run.pos.h)
-  const reach=.97*Math.abs(Math.cos(yaw))+(model==='E30'?2.18:2.36)*Math.abs(Math.sin(yaw))
+  const reach=.97*Math.abs(Math.cos(yaw))+tuning(model).halfLength*Math.abs(Math.sin(yaw))
   const inside=crossed+reach<=g.half
   const clean=inside&&!run.invalid&&d.impact<1&&d.speed>=8&&d.slip*g.turn.k>0&&angle>=10*Math.PI/180
   const perfect=clean&&crossed<=1.65&&angle>=18*Math.PI/180&&angle<=49*Math.PI/180&&d.speed>=40/3.6
@@ -73,7 +74,7 @@ function award(run,g,d,model){
 export function parkingStatus(d,model){
   const dx=d.x-bay.x,dz=d.z+bay.s
   const c=Math.abs(Math.cos(d.yaw)),s=Math.abs(Math.sin(d.yaw))
-  const half=model==='E30'?2.18:2.36
+  const half=tuning(model).halfLength
   const lateral=Math.abs(dx)+c*.97+s*half
   const along=Math.abs(dz)+s*.97+c*half
   const inside=lateral<=bay.halfWidth&&along<=bay.halfLength

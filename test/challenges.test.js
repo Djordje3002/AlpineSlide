@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createDriver} from '../src/drive.js'
 import {newRun,stages,tick} from '../src/events.js'
 const dt=1/120
-for(const model of ['E30','E34'])for(const [index,stage] of stages.entries()){
+for(const model of ['W201','E30','E34'])for(const [index,stage] of stages.entries()){
   test(model+' · '+stage.name,()=>{
     const d=createDriver(),run=newRun(index)
     for(let i=0;i<stage.time*120;i++){
@@ -15,6 +15,7 @@ for(const model of ['E30','E34'])for(const [index,stage] of stages.entries()){
       if(i<stage.time*120-1)assert.ok(!run.done)
     }
     assert.ok(run.won && run.done && run.score>0)
+    assert.equal(run.remaining,0)
     const score=run.score
     tick(run,d,dt)
     assert.equal(run.score,score)

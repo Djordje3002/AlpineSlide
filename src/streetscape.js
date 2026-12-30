@@ -1,12 +1,57 @@
+import {cableway} from './cableway.js'
 import {bridge,crossing,wreath} from './bridge.js'
 import * as T from 'three'
 import {gatesFor} from './precision.js'
 
+// View-dependent, broken beacon glints on the glacial inlet. Work from the
+// three actual lighthouse locations, so reflections follow every camera.
+function lakeIce(grain, mood, beacons) {
+  grain.colorSpace=T.NoColorSpace
+  grain.wrapS=grain.wrapT=T.RepeatWrapping
+  return new T.ShaderMaterial({
+    uniforms:{grain:{value:grain}, mood, lamps:{value:beacons}}, side:T.DoubleSide,
+    vertexShader:`
+      varying vec2 p;
+      void main(){
+        p=position.xz;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      uniform sampler2D grain;
+      uniform vec3 mood;
+      uniform vec2 lamps[3];
+      varying vec2 p;
+      void main(){
+        vec2 ray=p-cameraPosition.xz;
+        float dist=max(.01,length(ray));
+        vec2 axis=ray/dist;
+        float ripple=texture2D(grain,p*vec2(.022,.046)).r-.5;
+        float fleck=texture2D(grain,p.yx*vec2(.035,.088)).r-.5;
+        float grazing=1.-cameraPosition.y/length(vec3(ray,cameraPosition.y));
+        vec3 water=vec3(.083,.192,.287)+vec3(.129,.152,.224)*grazing;
+        water+=mood.y*vec3(-.042,.044,.048)+mood.z*vec3(.214,.151,.131);
+        water+=vec3(.21,.21,.275)*(ripple+.45*fleck);
+        for(int k=0;k<3;k++){
+          vec2 toward=lamps[k]-p;
+          float u=dot(toward,vec2(-axis.y,axis.x))+ripple*3.1;
+          float v=dot(toward,axis);
+          float path=smoothstep(-3.,2.,v)*exp(-.055*abs(v));
+          float amber=exp(-.14*u*u)+1.3*exp(-1.65*u*u);
+          water+=vec3(.67,.364,.115)*path*amber*max(.09,.57+ripple*1.3+fleck*.91);
+        }
+        vec3 haze=vec3(.439,.51,.686)+mood.y*vec3(-.117,-.09,-.102)+mood.z*vec3(.153,.106,.043);
+        gl_FragColor=vec4(mix(water,haze,1.-exp(-.00011*dist*dist)),1.);
+      }`
+  })
+}
+
 export function buildStreet(track,kit){
-  const {scene,world,put,bulb,chalet,church,pool,tree,random,iron,white,bright,painting}=kit
+  const {scene,world,put,bulb,chalet,church,pool,tree,random,iron,white,bright,painting,air}=kit
   const {width:w,length:L,at,junctions,turns,id}=track
   const onBridge=(s,r=1)=>s>crossing.start-r&&s<crossing.end+r
   bridge(track,kit)
+  for(const side of [-1,1])for(let s=crossing.start;s<=crossing.end;s+=16)
+    air.lamp(side*(w-.63),4.7,-s)
   const pi=Math.PI
   const gates=gatesFor(track)
   const overhead=s=>s>65&&s<L-65&&gates.every(g=>Math.abs(g.s-s)>9)
@@ -95,29 +140,32 @@ export function buildStreet(track,kit){
   }
   // The glacial shoreline follows the outer radius of the western loop.
   if(id===1){
-    const verts=[],uv=[],faces=[]
+    const verts=[],faces=[]
     for(let i=0;i<=90;i++){
       const s=330+3*i
       for(const u of [-w-2,-w-90]){
         const p=at(s,u)
-        verts.push(p.x,.013,p.z);uv.push(p.x/64,p.z/64)
+        verts.push(p.x,.013,p.z)
       }
       const j=i*2
       if(i)faces.push(j-2,j-1,j,j,j-1,j+1)
     }
     const ice=painting(512,512,c=>{
-      c.fillStyle='#2b526d';c.fillRect(0,0,512,512)
+      c.fillStyle='#808080';c.fillRect(0,0,512,512)
       for(let j=0;j<1500;j++){
-        c.fillStyle=j%3?'#abf4ff2e':'#06153328'
+        c.fillStyle=j%3?'#ffffff94':'#0000009c'
         c.fillRect(random()*512,random()*512,2+random()*23,random()*1.22)
       }
     })
-    ice.wrapS=ice.wrapT=T.RepeatWrapping
+    const positions=[364,446,552]
+    const beacons=positions.map(s=>{
+      const p=at(s,-w-27)
+      return new T.Vector2(p.x,p.z)
+    })
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(verts,3))
-    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     g.setIndex(faces)
-    scene.add(new T.Mesh(g,new T.MeshBasicMaterial({map:ice,side:T.DoubleSide})))
+    scene.add(new T.Mesh(g,lakeIce(ice,air.mood,beacons)))
     for(let s=332;s<601;s+=11){
       place(s,-w-3)
       put('box',wood,0,.69,0,.16,1.44,.16)
@@ -127,7 +175,7 @@ export function buildStreet(track,kit){
       put('ball',white,0,-.2,0,14,3+random()*6,22)
       tree(3,0,13+random()*12)
     }
-    for(const s of [364,446,552]){
+    for(const s of positions){
       place(s,-w-10)
       put('box',0x8e5e42,0,.4,0,14,.33,2.6)
       for(const x of [-6,0,6])for(const z of [-1.26,1.26]){
@@ -154,34 +202,8 @@ export function buildStreet(track,kit){
       for(let a=0;a<6;a++)bulb(Math.sin(a*pi/3)*1.36,12.04,Math.cos(a*pi/3)*1.36,0xffb450,4)
     }
   }
-  // Snow-covered granite, cable lift cabins and steel pylons above North Pass.
-  if(id===2){
-    for(const s of [184,482,762,1182,1518,1946,2290]){
-      if(!overhead(s))continue
-      place(s)
-      for(const side of [-1,1]){
-        const x=side*(w+7)
-        put('pole',iron,x,9,0,.31,18,.31)
-        put('box',iron,x,17.58,0,.56,.4,5.6)
-        bulb(x,18.08,0,0xf54529,1.88)
-        put('box',iron,0,17.54,side*2.28,2*(w+7),.069,.064)
-        const u=side*4.9,z=side*2.28
-        put('box',iron,u,16.56,z,.12,2.05,.13)
-        put('box',0xbd3023,u,14.41,z,3.1,2.4,2.46)
-        put('box',0x182e42,u,14.71,z,3.14,1.22,2.5)
-        put('box',white,u,15.65,z,3.32,.23,2.67)
-        for(const k of [-1,0,1])put('box',iron,u+k*1.45,14.71,z,.097,1.32,2.54)
-        put('box',0xffb55b,u+.71,14.7,z,.87,.84,2.52,0,0,0,bright)
-        put('box',white,u,13.6,z,3.14,.11,2.49)
-        put('box',iron,u,13.11,z,2.88,.18,2.25)
-        for(const k of [-1,1]){
-          put('box',iron,u+k*.71,13.99,z+1.38,.21,.22,.22)
-          put('box',k>0?0x0cb4b1:0xffa62c,u+k*.71,14.29,z+1.53,.116,2.65,.1,k*.17)
-        }
-        bulb(u,13.2,z,0xefa547,2.4)
-      }
-    }
-  }
+  const lift = id === 2 && cableway(track,kit,
+    [184,482,762,1182,1518,1946,2290].filter(overhead))
   // Cross streets are closed to traffic for the event.
   for(const [i,j] of junctions.entries()){
     for(const side of [-1,1]){
@@ -267,6 +289,7 @@ export function buildStreet(track,kit){
       put('box',0x2b374a,-side*1.37,5.16,0,.82,.22,.53)
       put('box',0xffd494,-side*1.37,5.02,0,.68,.09,.44,0,0,0,bright)
       bulb(-side*1.37,4.91,0,0xffb559,5.2)
+      air.lamp(-side*1.37,4.91,0)
       pool(-side*1.5,0,7.5,10)
       if(urban){
         if(s%66===0){
@@ -345,11 +368,5 @@ export function buildStreet(track,kit){
     wreath(kit,side*5.55,6.15,.41,.73)
     for(let j=0;j<4;j++)parcel(side*(w+1.17+j*.58),.07,.88,.46+j*.09,j%2?0xac1630:0x217069)
   }
-  for(let j=0;j<96;j++){
-    const a=j*2*pi/96
-    world.makeRotationY(a);world.setPosition(115+Math.sin(a)*675,0,-95+Math.cos(a)*675)
-    const h=82+random()*73
-    put('pine',0x52658b,0,h*.44,0,80,h*1.13,94)
-    put('pine',0xe8eeff,0,h*.83,0,27,h*.4,32)
-  }
+  return lift||undefined
 }

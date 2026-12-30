@@ -66,7 +66,68 @@ function reindeerParts(){
   return [body.build(),head.build(),leg.build()];
 }
 
+// Two shallow pyramids meet along the folded star rim. The raised jewel and
+// polished edges remain visible even when the free camera sees it side-on.
+function treeStar() {
+  const pos=[], rgb=[];
+  function facet(a,b,c,tint){
+    pos.push(...a,...b,...c);
+    const color=new T.Color(tint);
+    for(let j=0;j<3;j++)color.toArray(rgb,rgb.length);
+  }
+  const ring=(j,side,r=(j%2?.347:.84),depth=.046)=>{
+    const t=j*Math.PI/5;
+    return [Math.sin(t)*r,Math.cos(t)*r,side*depth];
+  };
+  for(let j=0;j<10;j++){
+    for(const side of [-1,1]){
+      const a=ring(j,side),b=ring(j+1,side);
+      facet(a,b,[0,0,.327*side],j%2?0xffa527:0xffe68a);
+      const p=ring(j,side,.179,.338),q=ring(j+1,side,.179,.338);
+      facet(p,q,[0,0,.464*side],j%2?0xfffcd6:0xffdf62);
+      facet(p,q,[0,0,.164*side],0xc68421);
+    }
+    const a=ring(j,1),b=ring(j+1,1),c=ring(j,-1),d=ring(j+1,-1);
+    facet(a,c,b,0xe99518);
+    facet(b,c,d,0xffc54d);
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  return new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+}
+
+// Both animals stand on the raised snow plinth. A single soft decal anchors
+// the hooves without adding shadow maps to the mobile renderer.
+function hoofShadows(scene) {
+  const material=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:`
+      varying vec2 p;
+      void main(){
+        p=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 p;
+      void main(){
+        vec2 q=vec2(abs(p.x)-1.42,p.y);
+        q=mat2(.891,-.454,.454,.891)*q;
+        vec2 foot=abs(q)-vec2(.33,.132);
+        float body=exp(-4.5*q.x*q.x-11.*q.y*q.y);
+        float hoof=exp(-54.*dot(foot,foot));
+        float edge=1.-smoothstep(3.25,3.42,length(vec2(p.x,2.86-p.y)));
+        gl_FragColor=vec4(.051,.08,.154,edge*(.39*body+.45*hoof));
+      }`
+  });
+  const shadow=new T.Mesh(new T.PlaneGeometry(4.84,1.6),material);
+  shadow.position.set(0,.186,2.86);
+  shadow.rotation.x=-Math.PI/2;
+  scene.add(shadow);
+}
+
 export function createFestive(scene){
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let seed=9321;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   const tree=kit(), lights=kit(), p=[], c=[], sizes=[];
@@ -103,22 +164,20 @@ export function createFestive(scene){
       lights.oval(col,x,yy,z,.061,.072,.061);
       glow(x,yy,z,col,.98);
       if(j%4===1){
-        tree.oval(j%8===1?0xd11e33:gold,x,yy-.184,z,.134,.154,.134);
-        lights.oval(0xffde8f,x,yy-.056,z,.038,.045,.038);
+        const tint=[0xc61829,0xfeb121,0x147785,0xdb3043][(n+(j-1)/4)%4];
+        tree.oval(tint,x,yy-.198,z,.136,.156,.136);
+        tree.box(gold,x,yy-.064,z,.084,.097,.084);
+        lights.oval(0xfff5c9,x+.098*Math.sin(a-.38),yy-.135,z+.098*Math.cos(a-.38),.032,.037,.032);
       }
     }
   }
-  const star=new T.Shape();
-  for(let j=0;j<10;j++){
-    const r=j%2?.35:.776, u=j*Math.PI/5;
-    star[j?'lineTo':'moveTo'](Math.sin(u)*r,Math.cos(u)*r);
-  }
-  star.closePath();
-  const topper=new T.Mesh(new T.ExtrudeGeometry(star,{depth:.14,bevelThickness:.045,bevelSize:.041,bevelSegments:1}),new T.MeshBasicMaterial({color:0xffdd69}));
-  topper.geometry.center(); topper.position.y=10.55; scene.add(topper);
+  const topper=treeStar();
+  topper.position.y=10.55;
+  scene.add(topper);
   glow(0,10.55,0,0xffab27,4.7);
+  hoofShadows(scene);
   for(let j=0;j<21;j++){
-    const a=j*TAU/21, r=2.38+rand()*.32;
+    const a=j*TAU/21, r=(Math.abs(Math.cos(a)-.87)<.18?1.89:2.38)+rand()*.32;
     const x=r*Math.sin(a), z=r*Math.cos(a);
     const w=.435+rand()*.305,h=.29+rand()*.53;
     const color=[0xef3939,0x0f9e82,0xa92242,0x287a99,0xf2ac27][j%5], ribbon=j%2?gold:snow;
@@ -140,18 +199,23 @@ export function createFestive(scene){
       uniform float now, height;
       attribute float size;
       varying vec3 tint;
+      varying float star;
       void main(){
+        star=step(3.8,size);
         vec4 mv=modelViewMatrix*vec4(position,1.);
-        mv.z+=.13;
+        mv.z+=.13+star*.41;
         gl_Position=projectionMatrix*mv;
         gl_PointSize=clamp(size*height*.5*projectionMatrix[1][1]/max(.2,-mv.z),1.,230.);
         tint=color*(.84+.16*sin(3.*now+position.x*9.+position.y*7.));
       }`,
     fragmentShader:`
       varying vec3 tint;
+      varying float star;
       void main(){
-        float r=length(gl_PointCoord-.5)*2.;
-        gl_FragColor=vec4(tint, .78*exp(-r*5.)+.19*max(0.,1.-r));
+        vec2 p=gl_PointCoord*2.-1.;
+        float r=length(p);
+        float rays=star*exp(-39.*min(abs(p.x),abs(p.y))-2.7*r);
+        gl_FragColor=vec4(tint,.78*exp(-r*5.)+.19*max(0.,1.-r)+.56*rays);
       }`
   }));
   halos.onBeforeRender=renderer=>{uniforms.height.value=renderer.domElement.height;};
@@ -162,7 +226,8 @@ export function createFestive(scene){
   });
   const base=new T.Object3D(), joint=new T.Object3D(), final=new T.Matrix4();
   function animate(t){
-    uniforms.now.value=t; topper.rotation.y=.42*t;
+    if(reduced.matches)t=0;
+    uniforms.now.value=t; topper.rotation.y=.29*t;
     for(let i=0;i<5;i++){
       const fly=i>1, phase=6.9*t+i*.8;
       if(fly){
@@ -172,7 +237,7 @@ export function createFestive(scene){
         base.scale.setScalar(1.55);
       }else{
         const sign=i?1:-1;
-        base.position.set(sign*1.63,.011,2.94);
+        base.position.set(sign*1.42,.19,2.86);
         base.rotation.set(0,i?Math.PI+.48:-.46,0);
         base.scale.setScalar(i?.92:1.114);
       }

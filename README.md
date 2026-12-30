@@ -1,8 +1,18 @@
 # Alpine Slide
 
-[Play Alpine Slide on GitHub Pages](https://djordje3002.github.io/AlpineSlide/?v=5)
+The garage opens with a silver **1990 Mercedes-Benz 190 E 2.5-16 Evolution II**. Choose the **1989 BMW M3 (E30)** or **1993 BMW M5 (E34)** with the car arrows. Each car has its own steering response, grip, engine and exhaust sound. Choose a paint swatch for each car and switch between Dusk, Aurora and Dawn.
 
-Pick a red 1989 BMW M3 (E30) or a blue 1993 BMW M5 (E34) and drive a closed street circuit through a snow-covered village. Watch for the reindeer overhead. Each car has its own steering response, grip and engine sound.
+[Download this edition](https://github.com/Djordje3002/AlpineSlide/archive/refs/heads/mercedes-360.zip), extract it and open `index.html` in a browser with WebGL 2. The game works offline. Your records and preferences stay in the browser, separately for each site or local file.
+
+## Look around
+
+Drag horizontally for a full 360° orbit or vertically to tilt the camera. Scroll or pinch to zoom. Double-click or press **V** to recenter. Tap **360°** in the garage to spin the view automatically. While driving, the camera eases back behind the moving car when you let go. **C** or the camera button cycles through Chase, Close, Wide and Overhead.
+
+Open the garage camera, press **H** during a drive or choose **Photo & replay** from Pause or the results. Scrub through up to 12 seconds of driving, play at 1×, 0.5× or 0.25× speed and orbit the car as it slides. Change the exposure and try Original, Amber, Glacier or Mono. **Save** downloads the frame as a PNG without the controls. Close the camera to return to the garage, pause menu or results. Replay is silent and starts fresh on a reset.
+
+## Free ride
+
+Choose any street circuit for unlimited laps without traffic, drift gates or parking requirements. Choose Village square for untimed practice. Pause to check distance and longest slide. Free ride scores are saved separately from street and challenge records.
 
 ## Street tour
 
@@ -25,9 +35,9 @@ Brake before the bend. Steer into the turn and tap **Space** or **Drift** to loo
 - **Consecutive gates** add 250 points per step up to a 750-point bonus.
 - **Parking** earns up to 1,500 points for accuracy. Align the whole car inside the blue bay and stay stopped for just under a second. Slide into the approach and settle quickly for another 1,500 points.
 
-Press **G** to try a missed gate again. **F** resets the car on the road or returns you to the parking approach. Both actions cost two seconds. The redesigned streets use new lap and score records. Previous street records remain in browser storage and practice records carry over.
+Press **G** to try a missed gate again. **F** resets the car on the road or returns you to the parking approach. Both actions cost two seconds. Existing street and practice records carry over on the same site.
 
-## Practice
+## Practice and controls
 
 Hold the gas and steer left or right. Tap the handbrake to tighten the arc. Release the throttle to straighten out. The timer starts when you drive.
 
@@ -39,6 +49,16 @@ Hold the gas and steer left or right. Tap the handbrake to tighten the arc. Rele
 | Handbrake | Space | Drift |
 | Pause | Esc or P | Pause icon |
 | Restart | R | Pause → Retry |
+| Camera view | C | Video camera |
+| Orbit | Drag or Q / E in the garage and photo mode | Drag |
+| Center view | V or double-click | Center icon in photo mode |
+| Photo & replay | H | Camera in garage or Pause → Photo & replay |
+| Garage car | A / D | Car arrows |
+| Garage event | ← / → | Event arrows |
+| Garage lighting | L | Lighting button |
+| Spin in garage or photo mode | T | 360° or rotate icon |
+
+On a standard gamepad, use the left stick to steer, the right stick to look around, RT for gas, LT for brake and A or X to drift. Y cycles the camera and Start pauses. In the garage use the bumpers for cars, D-pad left or right for events and A to start. Browser support for gamepads varies.
 
 ## Five practice challenges
 
@@ -54,7 +74,7 @@ Long slides build a multiplier up to 4×. Impacts cost the chain, while points a
 
 ## Winter lighting
 
-Both cars have reflective paint, layered glass, glowing rear lenses and cold exhaust. Soft light from shopfronts and decorated bridges falls across the icy streets. A low-resolution mirrored camera draws passing vehicles and drift gates on the road. The game automatically reduces rendering resolution under sustained load and skips that extra camera at the lowest setting. The browser’s reduced motion preference disables peripheral speed blur.
+All three cars have reflective paint, layered glass, glowing rear lenses and cold exhaust. The sun, moon, cloud layers and snowy ridges change with the lighting preset. Watch for moving cable cars at North Pass and lighthouse reflections at Lake District. Soft light from shopfronts and decorated bridges falls across the icy streets. A low-resolution mirrored camera draws passing vehicles and drift gates on the road. Use **Graphics** under Help or Pause to switch profiles. Auto reduces resolution under sustained load. High increases the pixel budget and doubles the resolution of each reflection axis. Eco skips the extra camera and limits the pixel budget to 1.1 megapixels. The browser’s reduced motion preference disables peripheral speed blur.
 
 ## Run locally
 
@@ -62,6 +82,6 @@ Open `index.html` in a WebGL 2 browser. The compiled game, font and styles are i
 
 To work on the source, use Node.js 22.12+ and run `npm install`, `npm test`, then `npm run build`. The build writes `alpine.js`. Commit that file alongside source changes for the static Pages deployment.
 
-The tests run all three circuits and five practice challenges with both cars and check grip, handbrake response, recovery, collision penalties and non-scoring inputs. Physics and scoring use a fixed 120 Hz timestep. The vehicles, shopfronts, snow, trees and animals are drawn procedurally. Engine and tyre sounds use Web Audio.
+The tests run all three circuits and five practice challenges with all three cars and check grip, handbrake response, recovery, collision penalties and non-scoring inputs. Physics and scoring use a fixed 120 Hz timestep. The vehicles, shopfronts, snow, trees and animals are drawn procedurally. Engine and tyre sounds use Web Audio.
 
-Three.js is distributed under the [MIT license](vendor/THREE-LICENSE.txt) and Manrope under the [SIL Open Font License](vendor/MANROPE-LICENSE.txt). This is an independent fan project. BMW names and marks belong to their respective owners.
+Three.js is distributed under the [MIT license](vendor/THREE-LICENSE.txt) and Manrope under the [SIL Open Font License](vendor/MANROPE-LICENSE.txt). This is an independent fan project. Mercedes-Benz and BMW names and marks belong to their respective owners.

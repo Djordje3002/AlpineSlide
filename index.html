@@ -6,8 +6,9 @@
 <meta name="theme-color" content="#101d3b">
 <title>Alpine Slide · Winter Drift Club</title>
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css?v=5">
-<script defer src="alpine.js?v=5"></script>
+<link rel="stylesheet" href="style.css?v=6">
+<script defer src="alpine.js?v=6"></script>
+<meta name="description" content="Drift a Mercedes-Benz 190 E Evolution II or classic BMW through a snowy Alpine village. Race three circuits, practise your slides or explore in Free Ride.">
 </head>
 <body data-view="menu">
 <svg class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -18,12 +19,23 @@
 <symbol id="question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9q0-2.4 2.7-2.4c3.3 0 3.6 3.9 1.1 4.9q-1.2.6-1.2 2m0 3v.3"/></symbol>
 <symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
 <symbol id="forward" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-14 7 7-7 7" stroke-width="3"/></symbol>
+<symbol id="i-orbit" viewBox="0 0 24 24"><path d="M7 7c-3 1-5 2.6-5 5 0 3 4.5 5 10 5s10-2 10-5c0-2.4-2-4-5-5M8 14l4 3-4 3"/><path d="M12 4v6"/></symbol>
+<symbol id="i-spin" viewBox="0 0 24 24"><path d="M5 6a9 9 0 1 1-1 11m1-11V2M5 6h5"/><path d="M10 9v6l5-3z"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 1-2Z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="3"/><path d="m15 10 7-4v12l-7-4"/></symbol>
+<symbol id="i-light" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="i-center" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6m0 8v6M2 12h6m8 0h6"/></symbol>
+<symbol id="i-cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
 </svg>
 <canvas id="scene" aria-label="Winter driving and drifting"></canvas>
 <div class="shade"></div>
 <header>
 <div id="brand"><img src="mark.svg" alt="">WINTER DRIFT CLUB</div>
 <div id="record"><svg><use href="#trophy"/></svg><span>BEST</span> <b id="best">0</b></div>
+<button class="pill" id="lighting" title="Change lighting (L)"><svg aria-hidden="true"><use href="#i-light"/></svg><span id="lightName">Dusk</span></button>
+<button class="circle" id="view" title="Change camera (C)" aria-label="Change camera (C)"><svg aria-hidden="true"><use href="#i-video"/></svg></button>
 <button class="circle" id="sound" aria-label="Mute sound"><svg><use href="#vol"/></svg></button>
 <button class="circle" id="help" aria-label="How to play"><svg><use href="#question"/></svg></button>
 <button class="circle" id="reset" aria-label="Reset car to road" title="Reset car (F)"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg></button>
@@ -48,24 +60,53 @@
 </g></g></svg>
 </h1>
 <section id="event">
-<div id="modes"><button id="roads">Street</button><button id="square">Practice</button></div>
-<div class="eyebrow" id="level"></div>
+<div id="modes"><button id="roads">Street</button><button id="square">Practice</button><button id="free">Free ride</button></div>
+<div id="eventInfo"><svg id="outline" viewBox="0 0 100 70" aria-hidden="true"></svg><div class="eyebrow" id="level"></div>
 <div class="row"><strong id="stage"></strong>
 <button class="circle prev" id="prev" aria-label="Previous challenge"><svg><use href="#arrow"/></svg></button>
 <button class="circle" id="next" aria-label="Next challenge"><svg><use href="#arrow"/></svg></button></div>
-<p id="goal"></p>
+<p id="goal"></p></div>
 <button class="primary" id="start"><span id="startText">Start drive</span><svg><use href="#forward"/></svg></button>
 </section>
 </main>
-<section id="garage">
+<section id="garage" aria-label="Choose a car">
+<div id="orbitTools">
+<button class="pill" id="spin" title="Auto rotate (T)" aria-pressed="false"><svg aria-hidden="true"><use href="#i-orbit"/></svg><span>360°</span></button>
+<span id="dragHint">Drag to rotate</span>
+<button class="circle" id="inspect" title="Open photo mode (H)" aria-label="Open photo mode (H)"><svg aria-hidden="true"><use href="#i-camera"/></svg></button>
+</div>
+<div id="carRow">
 <button class="circle prev" aria-label="Previous car" id="carPrev"><svg><use href="#arrow"/></svg></button>
-<div><strong id="model">BMW M3</strong><div id="year" class="eyebrow"></div></div>
+<div id="identity" aria-live="polite"><strong id="model">Mercedes-Benz 190 E</strong><div id="year" class="eyebrow"></div></div>
 <button class="circle" aria-label="Next car" id="carNext"><svg><use href="#arrow"/></svg></button>
+</div>
+<div id="paints" role="group" aria-label="Paint colour"></div>
+</section>
+<section id="studio" hidden aria-label="Photo mode">
+<div id="grading">
+<button class="pill" id="look" title="Change photo filter">Original</button>
+<label class="pill">EV <input aria-label="Exposure" id="exposure" type="range" min="-1.5" max="1.5" step="0.1" value="0"></label>
+</div>
+<div id="timeline" hidden>
+<button class="pill" id="replay">Replay</button>
+<input id="scrub" type="range" min="0" max="12" value="12" step="0.001" aria-label="Replay position">
+<output id="offset" for="scrub"></output>
+<button class="pill" id="rate" title="Playback speed">1×</button>
+</div>
+<div id="photoTools">
+<button class="circle" id="closePhoto" title="Exit photo mode (Esc)" aria-label="Exit photo mode (Esc)"><svg aria-hidden="true"><use href="#i-cross"/></svg></button>
+<button class="circle" id="zoomOut" title="Zoom out" aria-label="Zoom out"><svg aria-hidden="true"><use href="#i-minus"/></svg></button>
+<button class="circle" id="center" title="Recenter camera (V)" aria-label="Recenter camera (V)"><svg aria-hidden="true"><use href="#i-center"/></svg></button>
+<button class="circle" id="zoomIn" title="Zoom in" aria-label="Zoom in"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
+<button class="circle" id="rotatePhoto" title="Auto rotate (T)" aria-label="Auto rotate (T)"><svg aria-hidden="true"><use href="#i-spin"/></svg></button>
+<button class="pill" id="capture" title="Save PNG"><svg aria-hidden="true"><use href="#i-camera"/></svg>Save</button>
+</div>
+<div id="photoStatus" role="status"></div>
 </section>
 <div id="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive <kbd>Space</kbd> Handbrake</div>
 <section id="hud">
 <div id="task"><div class="eyebrow" id="objective"></div>
-<div id="progress"></div><div class="bar"><i></i></div></div>
+<div id="progress"></div><div id="gateDots" aria-hidden="true"></div><div class="bar"><i></i></div></div>
 <div id="clock"></div>
 <canvas id="map" width="300" height="300" aria-label="Circuit map"></canvas>
 <div id="nav"></div>
@@ -75,6 +116,7 @@
 <div id="call"></div>
 <div id="speed"><strong id="km"></strong><div class="eyebrow">KM/H</div><div id="gear"></div></div>
 <div id="combo"></div>
+<div id="viewLabel" role="status"></div>
 <div id="touch">
 <div><button data-key="left" aria-label="Steer left" class="prev"><svg><use href="#arrow"/></svg></button>
 <button data-key="right" aria-label="Steer right"><svg><use href="#arrow"/></svg></button></div>
@@ -84,8 +126,10 @@
 <dialog id="panel">
 <div class="eyebrow" id="kicker"></div><h2 id="heading"></h2>
 <div id="body"></div>
+<div id="options"><button id="graphics" class="pill">Graphics · Auto</button>
+<button id="photo" class="pill"><svg aria-hidden="true"><use href="#i-camera"/></svg>Photo &amp; replay</button></div>
 <button id="continue" class="primary"></button>
 <div id="actions"><button id="retry">Retry</button><button id="home">Garage</button></div>
 </dialog>
-<div id="load">Preparing the village…</div>
+<div id="load"><img src="mark.svg" alt=""><span>Preparing the village…</span></div>
 </body></html>

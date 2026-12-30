@@ -1,3 +1,4 @@
+import {tuning} from './tuning.js'
 import {clamp,wrap} from './routes.js'
 
 const ease=(v,t,rate,dt)=>v+(t-v)*(1-Math.exp(-rate*dt))
@@ -19,8 +20,9 @@ export function recover(run,d){
 }
 export function driveStreet(run,d,dt,input,model){
   if(run.done)return
-  const track=run.track,light=model==='E30'
-  const turn=Number(!!input.right)-Number(!!input.left)
+  const track=run.track
+  const {wheelbase,street}=tuning(model)
+  const turn=input.turn??(Number(!!input.right)-Number(!!input.left))
   const {gas,brake,handbrake:hand}=input
   run.time+=dt
   run.invalid=Math.max(0,run.invalid-dt)
@@ -33,20 +35,20 @@ export function driveStreet(run,d,dt,input,model){
   // braking into a parking bay doesn't instantly launch the car backwards.
   const rawSpeed=Math.abs(prevSpeed)
   const counter=turn*d.slip<-.08
-  const rack=counter?12:turn?(light?8.2:7.2):11.5
+  const rack=counter?12:turn?street.rack:11.5
   d.steer=ease(d.steer,turn,rack,dt)
-  run.throttle=ease(run.throttle,gas&&!brake?1:0,gas?8:14,dt)
-  run.pedal=ease(run.pedal,brake?1:0,brake?12:17,dt)
+  run.throttle=ease(run.throttle,gas&&!brake?Number(gas):0,gas?8:14,dt)
+  run.pedal=ease(run.pedal,Number(brake||0),brake?12:17,dt)
   const lock=Math.abs(d.steer)
   let v=prevSpeed
   if(brake&&v>0)run.reverseDelay=.48
   else run.reverseDelay=brake?Math.max(0,run.reverseDelay-dt):0
   const stopping=(brake&&v>0)||(gas&&v<0)
   const traction=1-clamp(Math.abs(d.lateral||0)/23,0,.85)**2*.32
-  if(stopping)v=coast(v,dt*(brake?15.8*run.pedal:12)*traction)
-  else if(gas&&!brake)v+=dt*(light?8.25:8.6)*run.throttle
+  if(stopping)v=coast(v,dt*(brake?15.8*run.pedal:12*Number(gas))*traction)
+  else if(gas&&!brake)v+=dt*street.thrust*run.throttle
   else if(brake&&!gas&&!hand&&!run.reverseDelay)v-=dt*4.35*run.pedal
-  const drag=v<0?.114:light?.00535:.0049
+  const drag=v<0?.114:street.drag
   const scrub=lock*lock*Math.min(1,v*v/420)*3.65+Math.abs(d.slip)*1.95
   const resistance=.71+drag*v*v+scrub+(hand?9.6:0)+(gas||brake?0:1.34)
   d.speed=v=coast(v,dt*resistance)
@@ -63,7 +65,7 @@ export function driveStreet(run,d,dt,input,model){
   const power=run.throttle*clamp((v-12)/10,0,1)*steerLoad
   const slide=Math.max(run.kick,power*.68)*speed
   const liftOff=Math.max(0,transfer-.25)*steerLoad*.125
-  const targetSlip=d.steer*(.049+liftOff+slide*(light?.67:.615))*speed
+  const targetSlip=d.steer*(.049+liftOff+slide*street.slip)*speed
   let bearing=-d.yaw-d.slip
   const response=abs<6?16:counter?13:slide>.28?10.8:8.4
   const damping=counter?1.03:slide>.2?.83:.97
@@ -74,14 +76,13 @@ export function driveStreet(run,d,dt,input,model){
   // A bicycle model sets the low-speed turning radius. The friction
   // budget then caps path rotation at speed. Trail braking briefly
   // loads the front tyres, heavy braking saturates them.
-  const wheelbase=light?2.56:2.78
-  const rackAngle=(light?.336:.326)*d.steer
+  const rackAngle=street.lock*d.steer
   const load=1+transfer*.09-run.pedal*run.pedal*.16
-  const lateralLimit=(light?15.4:15.0)*load*(1+slide*.25)
-  const limit=Math.min(light?1.18:1.11,lateralLimit/Math.max(1,abs))
+  const lateralLimit=street.lateral*load*(1+slide*.25)
+  const limit=Math.min(street.yaw,lateralLimit/Math.max(1,abs))
   const request=v*Math.tan(rackAngle)/wheelbase
   const aim=clamp(request,-limit*lock,limit*lock)
-  const rate=counter?10.9:turn?(light?8:7.3):11
+  const rate=counter?10.9:turn?street.rate:11
   run.turnRate=ease(run.turnRate,aim,rate,dt)
   if(rawSpeed<.1)run.turnRate=0
   bearing+=dt*run.turnRate

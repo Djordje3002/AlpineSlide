@@ -4,7 +4,7 @@ import {route,wrap} from '../src/routes.js'
 import {streetRun,driveStreet,recover} from '../src/street.js'
 import {createDriver} from '../src/drive.js'
 const dt=1/120
-for(const model of ['E30','E34'])for(const id of [0,1,2]){
+for(const model of ['W201','E30','E34'])for(const id of [0,1,2]){
   const r=route(id)
   test(model+' lap through '+r.name,()=>{
     const run=streetRun(r),d=createDriver()

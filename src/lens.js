@@ -7,14 +7,14 @@ export function createLens(renderer){
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
   const uniforms={source:{value:null},nearGlow:{value:null},farGlow:{value:null},
-    stepUV:{value:new T.Vector2()},velocity:{value:0}}
+    stepUV:{value:new T.Vector2()},velocity:{value:0},printMode:{value:0},exposure:{value:1}}
   const pass=fragmentShader=>new T.ShaderMaterial({
     depthWrite:false,depthTest:false,uniforms,
     vertexShader:'varying vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`varying vec2 v;
       uniform sampler2D source,nearGlow,farGlow;
       uniform vec2 stepUV;
-      uniform float velocity;
+      uniform float velocity,printMode,exposure;
       vec3 taps(vec2 uv){
         vec2 d=stepUV;
         return .25*(texture2D(source,uv-d).rgb+texture2D(source,uv+d).rgb+
@@ -51,7 +51,23 @@ export function createLens(renderer){
       col+=vec3(-.012,.009,.031)*(1.-smoothstep(.1,.68,l));
       col+=bloom*(1.-clamp(col,0.,1.))*vec3(1.,.95,.94);
       col*=1.-.17*smoothstep(.115,.515,dot(p,p));
-      gl_FragColor=vec4(clamp(col,0.,1.),1.);
+      // Photographic looks apply after the bloom so the captured PNG
+      // and the preview have the same highlight roll-off.
+      if(printMode>.5){
+        float value=dot(col,vec3(.24,.66,.10));
+        if(printMode<1.5){
+          vec3 emulsion=mix(vec3(.014,.043,.096),vec3(1.,.765,.44),smoothstep(.22,.96,value));
+          col=mix(col,emulsion,.22)+vec3(.05,.015,0.);
+        }else if(printMode<2.5){
+          col=mix(vec3(value),col,1.24)*vec3(.92,1.,1.06);
+          col+=vec3(.008,.03,.053)*(1.-smoothstep(.13,.66,value));
+        }else{
+          col=vec3(smoothstep(.036,.938,value))*.94+vec3(.033,.039,.05);
+        }
+      }
+      col=clamp(col,0.,1.);
+      col=col*exposure/(1.+(exposure-1.)*col);
+      gl_FragColor=vec4(col,1.);
     }`)
   const quad=new T.Mesh(geometry,extract)
   quad.frustumCulled=false;screen.add(quad)
@@ -74,7 +90,9 @@ export function createLens(renderer){
     quad.material=shader
     renderer.setRenderTarget(dst);renderer.render(screen,camera)
   }
-  return speed=>{
+  return (speed,printMode=0,ev=0)=>{
+    uniforms.printMode.value=printMode
+    uniforms.exposure.value=2**ev
     const {width,height}=renderer.domElement
     if(!width||!height)return
     resize(width,height)

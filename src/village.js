@@ -1,3 +1,4 @@
+import {villageAir} from './air.js'
 import {buildStreet} from './streetscape.js'
 import * as THREE from 'three';
 
@@ -42,7 +43,17 @@ function facade(i) {
       rect(0, j, 800, 2, '#2d14232a');
       rect(0, j+2, 800, 1, '#fcdbb423');
     }
-    rect(0, 587, 800, 53, '#6e6266');
+    // Fine timber grain and a stone plinth remain cheap at street level.
+    let fleck = 103 + i;
+    const grain = () => ((fleck = Math.imul(fleck,1664525)+1013904223|0) >>> 0)/4294967296;
+    for (let k=0; k<2000; k++) {
+      const x=grain()*800, y=grain()*640;
+      rect(x,y,2+grain()*31,1+grain()*1.2,k%2?'#21162914':'#ffedb51c');
+    }
+    rect(0, 587, 800, 53, '#564854');
+    for (let row=0; row<3; row++) for (let k=-1; k<11; k++) {
+      rect(k*77+39*(row%2),589+row*18,73,15,grain()>.5?'#786768':'#695d64');
+    }
     for (const x of [0, 770]) rect(x, 0, 30, 640, wood);
     for (const y of [0, 275]) rect(0, y, 800, 28, wood);
     function window(x, y, w, h, litRoom, door=false) {
@@ -90,6 +101,12 @@ function facade(i) {
           reflection.addColorStop(t,'rgba(255,254,234,'+a+')');
         rect(x,y,w,h,reflection);
       }
+      const frost = c.createLinearGradient(0,y,0,y+h);
+      frost.addColorStop(0,'#ccd9ff38');
+      frost.addColorStop(.13,'#e0efff00');
+      frost.addColorStop(.84,'#e0efff00');
+      frost.addColorStop(1,'#d6edff8a');
+      rect(x,y,w,h,frost);
       const panes = w > 135 ? 3 : 2;
       for(let k=1;k<panes;k++) rect(x+w*k/panes-3, y, 6, h, wood);
       rect(x, y+h*.33, w, 6, wood);
@@ -115,6 +132,7 @@ function facade(i) {
     rect(160, 259, 480, 80, wood);
     rect(166, 265, 468, 68, '#dfad63');
     rect(169, 268, 462, 62, trim);
+    for (const x of [177,616]) for (const y of [275,318]) rect(x,y,6,6,'#ffcb78');
     c.font = 'bold 40px Georgia,serif';
     c.textAlign = 'center';
     c.fillStyle = '#fff5bf';
@@ -133,15 +151,15 @@ function facade(i) {
 
 // A single shared evergreen mesh. Offset lobes at each level break up the
 // silhouette. The dark folded undersides remain visible below the caps.
-function spruce() {
+function spruce(rings=16,levels=6) {
   const pos=[],rgb=[];
   function face(a,b,c,tint){
     pos.push(...a,...b,...c);
     const col=new THREE.Color(tint);
     for(let j=0;j<3;j++)rgb.push(col.r,col.g,col.b);
   }
-  const rings=16;
-  for(let k=0;k<6;k++){
+  for(let tier=0;tier<levels;tier++){
+    const k=5*tier/(levels-1);
     const r=.216-k*.025, base=.105+k*.128;
     const point=(i,f,y)=>{
       const a=i*Math.PI*2/rings+k*2.27, wave=Math.cos(a*5+k);
@@ -201,6 +219,7 @@ export function createVillage(scene,track) {
     box: new THREE.BoxGeometry(1,1,1),
     pine: new THREE.ConeGeometry(1,1,8),
     spruce: spruce(),
+    grove: spruce(12,4),
     spire: new THREE.ConeGeometry(1,1,4),
     pole: new THREE.CylinderGeometry(1,1,1,8),
     bank: new THREE.IcosahedronGeometry(1,0),
@@ -254,6 +273,7 @@ export function createVillage(scene,track) {
   const batches = new Map();
   const world = new THREE.Matrix4(), dummy = new THREE.Object3D();
   const pos = new THREE.Vector3();
+  const air = villageAir(scene,world);
   const white = 0xe1efff, iron = 0x20303b;
   function anchor(angle,radius) {
     world.makeRotationY(angle);
@@ -279,13 +299,13 @@ export function createVillage(scene,track) {
   function shadow(x,z,w,d) {
     put('board',0xffffff,x,track?-.056:.014,z,w,d,1,0,0,-Math.PI/2,contact);
   }
-  function tree(x,z,h) {
+  function tree(x,z,h,distant=false) {
     const phase=random(),w=h*(.87+.2*phase);
     shadow(x,z,w*.79,w*.72);
     put('pole',0x413436,x,.1*h,z,.034*h,h*.2,.034*h);
-    put('spruce',phase>.5?0xffffff:0xc6d8f1,x,0,z,w,h,w,0,phase*full,0,frost);
+    put(distant||h>10.5?'grove':'spruce',phase>.5?0xffffff:0xc6d8f1,x,0,z,w,h,w,0,phase*full,0,frost);
     put('bank',white,x,.04,z,w*.152,h*.059,w*.16);
-    if(h<9.5&&phase>.49){
+    if(!distant&&h<9.5&&phase>.49){
       for(let j=0;j<20;j++){
         const theta=j*1.17+phase, u=j/20;
         const radius=w*(.212-u*.144);
@@ -297,7 +317,8 @@ export function createVillage(scene,track) {
   function chalet(i) {
     const id = (i*5+Math.floor(i/6))%shops.length;
     const wood = shops[id][3], trim=shops[id][2];
-    const w=8.2+random()*2, h=6.6+random()*2.4, peak=w*(.27+random()*.18);
+    const low = !track && i===23;
+    const w=8.2+random()*2, h=(6.6+random()*2.4)*(low?.86:1), peak=w*(.27+random()*.18)*(low?.72:1);
     shadow(0,-3.2,w*1.94,14);
     put('box', shops[id][1],0,h/2,-3.5,w,h,7);
     put('board',0xffffff,0,h/2,.012,w,h,1,0,0,0,fronts[id]);
@@ -381,7 +402,10 @@ export function createVillage(scene,track) {
     bulb(0,h+peak*.35,.12,0xffb153,3.8);
     const chimney=(i%2?1:-1)*w*.28;
     put('box',0x783f39,chimney,h+peak*.67,-4,.91,peak+.55,1.04);
-    put('box',white,chimney,h+peak*1.17+.31,-4,1.12,.23,1.25);
+    const lip=h+peak*1.17+.31;
+    put('box',white,chimney,lip,-4,1.12,.23,1.25);
+    put('box',iron,chimney,lip+.19,-4,.59,.22,.63);
+    if(i%3!==1)air.flue(chimney,lip+.3,-4);
   }
   function church() {
     put('box',0xe6c499,0,7,-3.1,6.2,14,6.2);
@@ -415,7 +439,8 @@ export function createVillage(scene,track) {
     tree(-4.54,.32,9);
     tree(4.48,.28,7.46);
   }
-  if(track)buildStreet(track,{scene,world,put,bulb,chalet,church,pool,tree,random,iron,white,bright,painting})
+  let animateStreet
+  if(track)animateStreet=buildStreet(track,{scene,world,put,bulb,chalet,church,pool,tree,random,iron,white,bright,painting,air})
   else{
   const count = 24;
   for(let i=0;i<count;i++) {
@@ -440,6 +465,7 @@ export function createVillage(scene,track) {
     put('spire',iron,0,4.62,0,.58,.43,.58,0,Math.PI/4);
     put('spire',white,0,4.75,0,.56,.43,.56,0,Math.PI/4);
     bulb(0,4.1,.35,0xffb547,5.8);
+    air.lamp(0,3.8,.08);
     pool(0,1.2,7.8,9);
     for(let j=0;j<24;j++) {
       const u=j/24;
@@ -449,18 +475,16 @@ export function createVillage(scene,track) {
       bulb(0,y-.055,.06,[0xffc24b,0xffdc83,0xff614d,0x67ffde][j%4],1.25);
     }
   }
+  // Lower the far tree line towards the saddle in the mountain panorama.
+  // These rear silhouettes need about half the faces of a kerbside spruce.
   for(let j=0;j<132;j++){
-    anchor(full*j/132,57+random()*15);
-    tree(0,0,7+random()*10);
-  }
-  for(let j=0;j<29;j++){
-    anchor(full*(j+random()*.6)/29,95+random()*25);
-    const h=22+random()*24,w=22+random()*25;
-    const phase=random();
-    put('pine',0x526587,0,h*.4,0,w,h*1.2,w*.68,0,phase);
-    put('pine',0xb7cbea,0,h*.817,0,w*.34,h*.41,w*.237,0,phase);
+    const a=full*j/132
+    anchor(a,57+random()*15);
+    const scale=.82+.18*THREE.MathUtils.smoothstep(1-Math.cos(a),0,.54)
+    tree(0,0,(7+random()*10)*scale,true);
   }
   }
+  const animateAir=air.build()
   const color = new THREE.Color();
   for (const {geometry, material, items:all} of batches.values()) {
     const groups=new Map()
@@ -488,40 +512,52 @@ export function createVillage(scene,track) {
   lights.setAttribute('hue',new THREE.Float32BufferAttribute(hues,3));
   lights.setAttribute('size',new THREE.Float32BufferAttribute(sizes,1));
   const material = new THREE.ShaderMaterial({
-    uniforms:{time:{value:0},pixels:{value:768}},
+    uniforms:{time:{value:0},pixels:{value:768},mood:air.mood},
     transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
     vertexShader:`
       attribute float size;
       attribute vec3 hue;
       uniform float time, pixels;
+      uniform vec3 mood;
       varying vec3 tint;
+      varying float star;
       void main(){
         vec4 eye=modelViewMatrix*vec4(position,1.);
         float d=max(.05,-eye.z);
         gl_Position=projectionMatrix*eye;
         gl_PointSize=clamp(.5*size*pixels*projectionMatrix[1][1]/d,2.,256.);
         float twinkle=.84+.16*sin(time*2.2+position.x*8.+position.z*2.);
-        tint=hue*twinkle*exp(-.00013*d*d);
+        tint=hue*twinkle*exp(-.00013*d*d)*(1.-mood.z*.49);
+        star=smoothstep(2.4,4.3,size)*smoothstep(24.,64.,gl_PointSize);
       }`,
     fragmentShader:`
       varying vec3 tint;
+      varying float star;
       void main(){
         vec2 p=gl_PointCoord*2.-1.;
         float r=dot(p,p);
         float core=1.-smoothstep(.006,.022,r);
-        float halo=.48*exp(-6.*r)+.5*exp(-36.*r);
+        float halo=.39*exp(-6.*r)+.5*exp(-36.*r);
+        halo+=star*.26*exp(-35.*min(abs(p.x),abs(p.y))-3.8*r);
         gl_FragColor=vec4(tint+core*.28, min(1.,halo+core));
         #include <colorspace_fragment>
       }`
   });
   const twinkle = new THREE.Points(lights,material);
   twinkle.renderOrder=1;
-  twinkle.onBeforeRender=(renderer)=>{material.uniforms.pixels.value=renderer.domElement.height;};
+  // The optional road reflection uses a smaller framebuffer. Scaling the
+  // sprites against that target keeps the reflections the same apparent size.
+  twinkle.layers.enable(1)
+  twinkle.onBeforeRender=renderer=>{
+    material.uniforms.pixels.value=renderer.getRenderTarget()?.height??renderer.domElement.height
+  }
   scene.add(twinkle);
   const centre=new THREE.Vector3()
   const chunks=scene.children.filter(m=>m.isInstancedMesh)
   if(track)for(const m of chunks)m.computeBoundingSphere()
   return (t,camera)=>{
+    animateAir(t)
+    animateStreet?.(t)
     material.uniforms.time.value=t
     if(track)for(const m of chunks){
       const sphere=m.boundingSphere

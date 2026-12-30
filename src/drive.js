@@ -1,3 +1,5 @@
+import { tuning } from './tuning.js';
+
 // Y up, -Z forward. The direction of travel lags the chassis on snow.
 // Keeping momentum in polar form lets a slide scrub speed without spinning out.
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -15,12 +17,12 @@ export function createDriver() {
     },
 
     step(dt, input, model = 'E30') {
-      const light = model === 'E30';
-      const gas = !!input.gas;
-      const brake = !!input.brake;
+      const { practice, halfLength } = tuning(model);
+      const gas = Number(input.gas || 0);
+      const brake = Number(input.brake || 0);
       const hand = !!input.handbrake;
-      const turn = Number(!!input.right) - Number(!!input.left);
-      this.steer = follow(this.steer, turn, turn ? (light ? 8.8 : 7.4) : 10, dt);
+      const turn = input.turn ?? (Number(!!input.right) - Number(!!input.left));
+      this.steer = follow(this.steer, turn, turn ? practice.rack : 10, dt);
       const lock = Math.abs(this.steer);
       this.impact = 0;
       recovery = Math.max(0, recovery - dt);
@@ -29,11 +31,11 @@ export function createDriver() {
       loose = hand ? 1 : Math.max(0, loose - dt * 1.55);
 
       let v = this.speed;
-      if (brake && v > 0) v = approach(v, 15 * dt);
-      else if (gas && v < 0) v = approach(v, 13 * dt);
-      else if (gas && !brake) v += (light ? 9.8 : 10.1) * dt;
-      else if (brake && !gas) v -= 5.5 * dt;
-      const drag = v < 0 ? 0.102 : light ? 0.017 : 0.015;
+      if (brake && v > 0) v = approach(v, 15 * brake * dt);
+      else if (gas && v < 0) v = approach(v, 13 * gas * dt);
+      else if (gas && !brake) v += practice.thrust * gas * dt;
+      else if (brake && !gas) v -= 5.5 * brake * dt;
+      const drag = v < 0 ? 0.102 : practice.drag;
       const scrub = lock * Math.min(1, Math.abs(v) / 15) * 4.3;
       v = approach(v, (1.1 + drag * v * v + scrub + (hand ? gas ? 3.3 : 6 : 0)) * dt);
       this.speed = v;
@@ -41,16 +43,16 @@ export function createDriver() {
       const abs = Math.abs(v);
       const direction = Math.sign(v);
       const speedFactor = Math.min(1, abs / 9);
-      const response = (light ? 1.16 : 1.08) + 0.28 * loose;
+      const response = practice.yaw + 0.28 * loose;
       const targetRate = -this.steer * direction * response * speedFactor;
-      yawRate = follow(yawRate, targetRate, light ? 9 : 7, dt);
+      yawRate = follow(yawRate, targetRate, practice.rate, dt);
       const rotation = yawRate * dt;
       this.yaw += rotation;
 
       // On throttle, reduced lateral grip produces a stable drift angle.
       // Lift off to recover. Countersteering links turns without snapping.
       const drift = clamp((v - 3) / 8, 0, 1);
-      const grip = 8 - drift * (gas ? 5.92 : 4.6) - drift * 0.92 * loose;
+      const grip = 8 - drift * (4.6 + gas * (practice.grip - 4.6)) - drift * 0.92 * loose;
       this.slip = clamp((this.slip - rotation) * Math.exp(-dt * grip), -0.98, 0.98);
       if (abs < 0.2) this.slip = 0;
       const path = this.yaw + this.slip;
@@ -67,7 +69,7 @@ export function createDriver() {
       const nx = r ? this.x / r : 0;
       const nz = r ? this.z / r : 1;
       const front = -Math.sin(this.yaw) * nx - Math.cos(this.yaw) * nz;
-      const extent = 1.03 + Math.abs(front) * (light ? 1.26 : 1.48);
+      const extent = 1.03 + Math.abs(front) * (halfLength - .92);
       const inner = r < 10;
       const safe = inner ? 3.5 + extent : 42 - extent;
       const sign = inner ? -1 : 1;

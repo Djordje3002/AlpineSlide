@@ -29,7 +29,7 @@ function precisionPilot(run,d){
  const handbrake=gDist<9&&gDist>6||!!t&&turn===Math.sign(t.k)&&dist<.8&&dist>-2.8&&v>14
  return {left:turn<0,right:turn>0,brake,handbrake,gas:!brake&&(v<target||dist<1&&dist>-13)}
 }
-for(const model of ['E30','E34'])for(const id of [0,1,2]){
+for(const model of ['W201','E30','E34'])for(const id of [0,1,2]){
   const track=route(id)
   test(model+' full gate and parking tour · '+track.name,()=>{
     const d=createDriver(),r=newTour(track)

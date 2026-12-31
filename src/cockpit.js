@@ -24,6 +24,15 @@ export function createCockpit(renderer){
   // Bonnet, rubber seal, fascia, paired vents and the binnacle.
   const bonnet=box(scene,hood,.14,-.782,-.55,3.1,.39,.52,.15)
   bonnet.rotation.x=.24
+  // A raised centre sight and chrome star over the Mercedes bonnet.
+  const sight=new T.Group()
+  scene.add(sight)
+  ring(sight,metal,0,.035,0,.021,.0025)
+  box(sight,metal,0,.006,0,.005,.022,.006)
+  for(let j=0;j<3;j++){
+    const a=j*Math.PI*2/3
+    box(sight,metal,-.011*Math.sin(a),.035+.011*Math.cos(a),0,.003,.023,.003).rotation.z=a
+  }
   box(scene,dark,0,-.88,-.33,8,.52,.15,.07)
   box(scene,trim,0,-.91,-.21,8,.52,.22,.07)
   box(scene,leather,0,-.945,-.09,8,.5,.19,.04)
@@ -86,6 +95,7 @@ export function createCockpit(renderer){
   }
   // Stitched rim and contrasting centre mark rotate with steering lock.
   wheel.position.set(0,-1.074,.39)
+  wheel.scale.set(1.12,1.12,1)
   ring(wheel,leather,0,0,0,.477,.046)
   ring(wheel,trim,0,0,.026,.449,.004)
   mesh(wheel,new T.TorusGeometry(.477,.047,12,8,.053),piping,0,0,0).rotation.z=Math.PI/2-.0265
@@ -106,11 +116,7 @@ export function createCockpit(renderer){
   for(const [i,color] of [0x78d5ff,0x1c50c6,0xef3d2e].entries()){
     box(stripes,mat(color),(i-1)*.024,.024,.124,.021,.053,.005).rotation.z=-.35
   }
-  const pillars=[-1,1].map(side=>{
-    const bar=box(scene,dark,0,.24,-.15,.138,2.3,.18,.04)
-    bar.rotation.z=-side*.30
-    return bar
-  })
+  const pillars=[-1,1].map(()=>box(scene,dark,0,.24,-.15,.138,2.3,.18,.04))
 
   // A horizontally reversed, low-resolution second camera. No screen readbacks.
   const rear=new T.PerspectiveCamera(23,3.7,.12,339)
@@ -133,19 +139,33 @@ export function createCockpit(renderer){
       badge.visible=star.visible=car==='W201';stripes.visible=!star.visible
     }
     hood.color.set(paint)
-    const size=Math.min(1,a*1.64)
-    dash.scale.setScalar(size);dash.position.set(-Math.max(0,Math.min(.16,(a-.7)*.24)),size-1,0)
-    bonnet.position.y=-.782-.055*(1-size)
-    pillars[0].position.x=-a+.015;pillars[1].position.x=a-.015
+    const portrait=a<=.8
+    const size=portrait?Math.min(.68,a*.99):1
+    const width=renderer.domElement.clientWidth,height=renderer.domElement.clientHeight
+    // Match the touch row's CSS height and safe margin, keeping the two
+    // main dials between the score and speed readouts on narrow phones.
+    const clearance=portrait?.112+2*Math.max(62,Math.min(86,.18*width))/height:0
+    dash.scale.setScalar(size)
+    dash.position.set(-Math.max(0,Math.min(.16,(a-.7)*.24)),size-1+clearance,0)
+    bonnet.position.y=-.752-.05*(1-size)
+    sight.visible=car==='W201'&&!portrait
+    sight.position.set(.18,bonnet.position.y+.208,-.21)
+    for(let i=0;i<2;i++){
+      const side=2*i-1,stretch=Math.min(1,a*.61)
+      pillars[i].position.x=side*(a-.01*stretch)
+      pillars[i].rotation.z=-side*.27*stretch
+      pillars[i].scale.x=stretch
+    }
     wheel.rotation.z=-d.steer*1.95
     needles[0].rotation.z=angle(Math.min(1,Math.abs(d.speed)*3.6/200))
     needles[1].rotation.z=angle(Math.min(1,rpm/8000))
     needles[2].rotation.z=angle(Math.min(1,Number(gas)||0))
     needles[3].rotation.z=angle(Math.min(1,Math.abs(d.slip)*3/Math.PI))
-    mirror.visible=a>1.1&&!eco
+    mirror.visible=a>1.1&&width>=700&&!eco
     if(mirror.visible){
-      const scale=Math.min(.94,a*.47)
-      mirror.position.set(.382*a,.86,0);mirror.scale.setScalar(scale)
+      const compact=width<1150
+      const scale=Math.min(.94,a*(compact?.32:.47))
+      mirror.position.set((compact?.331:.382)*a,.86,0);mirror.scale.setScalar(scale)
       if(time-last>=1/18||last<0||last>time){
         last=time
         rear.position.set(d.x,1.26,d.z)

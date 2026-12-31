@@ -1,6 +1,6 @@
 # Alpine Slide
 
-[Play Alpine Slide in your browser](https://djordje3002.github.io/AlpineSlide/?v=7)
+[Play Alpine Slide in your browser](https://djordje3002.github.io/AlpineSlide/?v=7.1)
 
 The garage opens with a silver **1990 Mercedes-Benz 190 E 2.5-16 Evolution II**. Choose the **1989 BMW M3 (E30)** or **1993 BMW M5 (E34)** with the car arrows. Each car has its own steering response, grip, engine and exhaust sound. Choose a paint swatch for each car and switch between Dusk, Aurora and Dawn.
 
@@ -8,7 +8,7 @@ The garage opens with a silver **1990 Mercedes-Benz 190 E 2.5-16 Evolution II**.
 
 ## Look around
 
-Drag horizontally for a full 360° orbit or vertically to tilt the camera. Scroll or pinch to zoom. Double-click or press **V** to recenter. Tap **360°** in the garage to spin the view automatically. While driving, the camera eases back behind the moving car when you let go. **C** or the camera button cycles through Chase, Cockpit, Close, Wide and Overhead. Press **B** to jump between Cockpit and Chase. The wheel, speedometer, tachometer, throttle and drift gauges respond to the drive. The rear-view mirror runs in landscape on Auto and High. The camera lifts above the street for the last 31 m before the bay.
+Drag horizontally for a full 360° orbit or vertically to tilt the camera. Scroll or pinch to zoom. Double-click or press **V** to recenter. Tap **360°** in the garage to spin the view automatically. While driving, the camera eases back behind the moving car when you let go. **C** or the camera button cycles through Chase, Cockpit, Close, Wide and Overhead. Press **B** to jump between Cockpit and Chase. The wheel, speedometer, tachometer, throttle and drift gauges respond to the drive. The rear-view mirror runs on wide screens (700 px or more in landscape) on Auto and High. The camera lifts above the street for the last 31 m before the bay.
 
 ## Race your ghost
 

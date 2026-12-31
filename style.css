@@ -417,3 +417,11 @@ dialog{touch-action:pan-y;overflow:auto}
 }
 #angleMeter:not(.parking)[data-cue=now]{border-color:#ffbf50;color:#ffdb87;box-shadow:0 0 22px #ffab3a47}
 #angleMeter:not(.parking)[data-cue=ready]{border-color:#6fffd1;color:#8fffd3;background:#07312cef;box-shadow:0 0 26px #42ffc746}
+@media(max-aspect-ratio:4/5){
+  [data-seat] #speed{gap:3px}
+  [data-seat] #gear{font-size:14px;padding:3px 6px}
+  [data-seat] #speed .eyebrow{font-size:8px}
+  [data-seat] #km,[data-seat] #score{font-size:26px}
+  [data-seat] #points .eyebrow{font-size:8px;letter-spacing:.08em}
+  [data-seat] #angleMeter,[data-seat] #combo,[data-seat][data-street] #combo{bottom:calc(24% + 64px)}
+}

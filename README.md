@@ -1,12 +1,20 @@
 # Alpine Slide
 
+[Play Alpine Slide in your browser](https://djordje3002.github.io/AlpineSlide/?v=7)
+
 The garage opens with a silver **1990 Mercedes-Benz 190 E 2.5-16 Evolution II**. Choose the **1989 BMW M3 (E30)** or **1993 BMW M5 (E34)** with the car arrows. Each car has its own steering response, grip, engine and exhaust sound. Choose a paint swatch for each car and switch between Dusk, Aurora and Dawn.
 
-[Download this edition](https://github.com/Djordje3002/AlpineSlide/archive/refs/heads/mercedes-360.zip), extract it and open `index.html` in a browser with WebGL 2. The game works offline. Your records and preferences stay in the browser, separately for each site or local file.
+[Download this edition](https://github.com/Djordje3002/AlpineSlide/archive/refs/heads/main.zip), extract it and open `index.html` in a browser with WebGL 2. The game works offline. Your records and preferences stay in the browser, separately for each site or local file.
 
 ## Look around
 
-Drag horizontally for a full 360° orbit or vertically to tilt the camera. Scroll or pinch to zoom. Double-click or press **V** to recenter. Tap **360°** in the garage to spin the view automatically. While driving, the camera eases back behind the moving car when you let go. **C** or the camera button cycles through Chase, Close, Wide and Overhead.
+Drag horizontally for a full 360° orbit or vertically to tilt the camera. Scroll or pinch to zoom. Double-click or press **V** to recenter. Tap **360°** in the garage to spin the view automatically. While driving, the camera eases back behind the moving car when you let go. **C** or the camera button cycles through Chase, Cockpit, Close, Wide and Overhead. Press **B** to jump between Cockpit and Chase. The wheel, speedometer, tachometer, throttle and drift gauges respond to the drive. The rear-view mirror runs in landscape on Auto and High. The camera lifts above the street for the last 31 m before the bay.
+
+## Race your ghost
+
+Set a new fastest qualifying time and the next run on that street shows a cyan copy of your car, a cyan marker on the map and a time difference at each gate. Negative means you are ahead. The ghost cannot collide with you. Toggle it in Help or Pause. The trace stays in this browser and needs local storage. Runs over ten minutes retain their time only.
+
+Watch the angle meter as a gate approaches. Amber marks the moment to tap Drift. Green means your current speed, angle and position are on target for a perfect crossing. The actual crossing decides the score. Fireworks appear over the village at dusk and under the aurora, except with reduced motion enabled.
 
 Open the garage camera, press **H** during a drive or choose **Photo & replay** from Pause or the results. Scrub through up to 12 seconds of driving, play at 1×, 0.5× or 0.25× speed and orbit the car as it slides. Change the exposure and try Original, Amber, Glacier or Mono. **Save** downloads the frame as a PNG without the controls. Close the camera to return to the garage, pause menu or results. Replay is silent and starts fresh on a reset.
 

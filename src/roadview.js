@@ -38,7 +38,7 @@ export function roadView(scene,track){
   for(const t of track.turns)outline(samples.filter(p=>p.s>=t.s&&p.s<=t.end),'#ffad3b',11)
   const p=samples[0]
   m.fillStyle='#fff';m.fillRect(x(p)-12,y(p)-3,24,6)
-  function drawMap(canvas,d,run){
+  function drawMap(canvas,d,run,ghost){
     const c=canvas.getContext('2d')
     c.clearRect(0,0,300,300);c.drawImage(map,0,0)
     if(run.along>0){
@@ -51,6 +51,10 @@ export function roadView(scene,track){
       c.beginPath();c.arc(x(gate.p),y(gate.p),9,0,Math.PI*2)
       c.fillStyle=gate.result==='miss'?'#eb6552':gate.result?'#68fbb9':'#ffdf66'
       c.fill();c.lineWidth=4;c.strokeStyle='#192033';c.stroke()
+    }
+    if(ghost){
+      c.beginPath();c.arc(x(ghost),y(ghost),10,0,Math.PI*2)
+      c.fillStyle='#58f4ff';c.fill();c.lineWidth=4;c.strokeStyle='#142948';c.stroke()
     }
     c.save();c.translate(x(d),y(d));c.rotate(-d.yaw)
     c.beginPath();c.moveTo(0,-18);c.lineTo(14,14);c.lineTo(0,9);c.lineTo(-14,14);c.closePath()

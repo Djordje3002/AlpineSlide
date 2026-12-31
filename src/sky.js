@@ -1,3 +1,4 @@
+import {fireworks} from "./fireworks.js"
 import * as T from 'three'
 import {addRidges, cloudField} from './horizon.js'
 
@@ -230,12 +231,14 @@ export function atmosphere(scene) {
   backdrop.add(skydome(mood,now,clouds),starfield)
   const windows = addRidges(backdrop,mood,clouds,random)
   const scale = snowfall(scene,mood,now,random)
+  const sparks = fireworks(backdrop,now,mood,random)
   function update(t,h,camera) {
     light.tick(t,reduced.matches)
     backdrop.position.copy(camera.position)
     now.value = reduced.matches ? 0 : t
     scale.value = h / 800
     starfield.visible = mood.value.z < .999
+    sparks.visible = !reduced.matches && starfield.visible
     windows.opacity = .84 - mood.value.z * .55
   }
   update.setLight = light.select

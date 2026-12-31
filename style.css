@@ -406,3 +406,14 @@ dialog{touch-action:pan-y;overflow:auto}
   #timeline .pill{height:28px}
   #photoStatus{top:14px;right:2%;width:auto;font-size:10px}
 }
+
+/* Keep the instrument faces and wheel clear. */
+[data-seat] #angleMeter,[data-seat] #combo,[data-seat][data-street] #combo{bottom:25%}
+@media(max-aspect-ratio:4/5){
+  [data-seat] #angleMeter,[data-seat] #combo,[data-seat][data-street] #combo{bottom:31%}
+}
+@media(min-aspect-ratio:4/5) and (max-height:530px){
+  [data-seat] #angleMeter,[data-seat] #combo,[data-seat][data-street] #combo{bottom:28%}
+}
+#angleMeter:not(.parking)[data-cue=now]{border-color:#ffbf50;color:#ffdb87;box-shadow:0 0 22px #ffab3a47}
+#angleMeter:not(.parking)[data-cue=ready]{border-color:#6fffd1;color:#8fffd3;background:#07312cef;box-shadow:0 0 26px #42ffc746}

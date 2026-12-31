@@ -104,5 +104,5 @@ export function soundEngine(){
     target(wind.gain,running?.097*Math.min(1,v*v/1490):0,.12)
     driving=running
   }
-  return {unlock,sfx,update,enable(on){active=on;if(level)target(level.gain,on?.54:0)}}
+  return {unlock,sfx,update,get rpm(){return rpm},enable(on){active=on;if(level)target(level.gain,on?.54:0)}}
 }

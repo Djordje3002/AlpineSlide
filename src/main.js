@@ -1,3 +1,5 @@
+import {rival,recorder,readLap,sampleLap} from './rival.js'
+import {createCockpit} from './cockpit.js'
 import {createReplay} from './replay.js'
 import {createController} from './controller.js'
 import {fleet,finishes,preferences,routePreview,lighting} from './showroom.js'
@@ -35,7 +37,7 @@ const lens=createLens(renderer),mirror=winterMirror(renderer)
 const plaza=new T.Group(),holiday=new T.Group()
 scene.add(plaza,holiday)
 const sky=atmosphere(scene),village=createVillage(plaza),festive=createFestive(holiday),snow=createSnow(plaza)
-let road
+let road,cockpit
 const zone=new T.Group()
 for(const r of [inner,outer]){
   for(const [width,opacity] of [[.57,.21],[.16,.97]]){
@@ -57,6 +59,13 @@ const cars=fleet.map((spec,i)=>{
   scene.add(car.group)
   return {...car,...spec}
 })
+const showRival=rival(scene,cars)
+let ghostOn=data.ghostOn!==false,lap,trace
+function ghostLabel(){
+  choose('ghost',ghostOn?'Ghost · On':'Ghost · Off')
+  $('ghost').setAttribute('aria-pressed',ghostOn)
+}
+$('ghost').onclick=()=>{ghostOn=!ghostOn;ghostLabel();save()}
 reflectObjects(holiday)
 scene.children.filter(o=>o.isLight).forEach(reflectObjects)
 let records=Array.from(stages,(_,i)=>Number(data.scores?.[i])||0)
@@ -71,7 +80,7 @@ const scores=itineraries.map((_,i)=>Number(data.riverScores?.[i])||0)
 const laps=itineraries.map((_,i)=>Number(data.riverTimes?.[i])||0)
 function save(){
   try{localStorage.setItem(key,JSON.stringify({...data,scores:records,cleared,level,vehicle:cars[carIndex].model,
-    paint:Object.fromEntries(fleet.map((c,i)=>[c.model,paint[i]])),light,sound,graphics,
+    paint:Object.fromEntries(fleet.map((c,i)=>[c.model,paint[i]])),light,sound,graphics,ghostOn,
     mode:free?'free':street?'street':'practice',course,locationId,cruiseScores,riverScores:scores,riverTimes:laps}))}catch{}
 }
 let car,run,state,shake=0,time=0,acc=0,msgTime=0
@@ -146,7 +155,7 @@ function bankCruise(){
   save()
 }
 function garage(){
-  bankCruise();run=null;replay.clear()
+  bankCruise();run=null;trace=lap=null;replay.clear()
   panel.close();clearKeys();state='menu';document.body.dataset.view='menu'
   plaza.visible=true;holiday.position.set(0,0,0)
   if(road)road.group.visible=false
@@ -158,7 +167,7 @@ function flash(message,seconds=2,reward=false){
   choose('call',message);msgTime=seconds
 }
 function start(){
-  bankCruise();replay.clear()
+  bankCruise();trace=lap=null;replay.clear()
   panel.close();clearKeys();state='ready';document.body.dataset.view='play'
   $('rewind').hidden=$('angleMeter').hidden=true
   d.accel=d.lateral=d.yawRate=0
@@ -178,11 +187,16 @@ function start(){
     const park=track.at(6,-14)
     holiday.position.set(park.x,0,park.z)
     run=free?newCruise(track):newTour(track)
+    d.reset(2.6,0,0);run.pos=track.locate(d.x,d.z,0);shake=acc=0
+    if(!free){
+      trace=recorder(car.model)
+      try{lap=readLap(localStorage,course,laps[course])}catch{}
+    }
     for(const g of run.gates){
       const tag=document.createElement('i')
       $('gateDots').append(tag)
     }
-    d.reset(2.6,0,0);run.pos=track.locate(d.x,d.z,0);shake=acc=0
+    trace?.record(run,d)
     choose('objective',track.name+'  ·  '+(track.length/1000).toFixed(2)+' km')
     if(free)flash('Free ride  ·  The road is yours',2.8)
     else flash('Slide through '+run.target+(run.target===1?' gate':' gates')+' · Park in the blue bay',3.4)
@@ -201,6 +215,8 @@ function overlay(kicker,title,content,cta,action,actions=true){
   choose('continue',cta)
   $('continue').onclick=action
   choose('graphics','Graphics · '+graphics)
+  $('ghost').hidden=free||!street
+  ghostLabel()
   $('photo').hidden=!actions
   $('actions').hidden=!actions
   $('retry').hidden=state==='finished'&&!run.won
@@ -210,13 +226,17 @@ function finishStreet(){
   const score=Math.floor(run.score)
   const record=!laps[course]||run.time<laps[course]
   scores[course]=Math.max(scores[course],score)
-  if(run.won&&record)laps[course]=run.time
+  let stored=false
+  if(run.won&&record){
+    laps[course]=run.time
+    try{stored=trace.save(localStorage,course,run)}catch{}
+  }
   save()
   const more=course<itineraries.length-1
   const body='<strong>'+fmt(score)+' pts</strong><div class="result"><b><em>'+run.hits+'/'+run.gates.length+
     '</em>Gates</b><b><em>'+run.perfect+'</em>Perfect</b><b><em>'+run.parkingQuality+'%</em>Parking</b></div>'+
     (run.stunt?'Slide parking bonus +1,500<br>':'')+run.time.toFixed(2)+' s · '+
-    (run.won?(record?'Personal best':'Best '+laps[course].toFixed(2)+' s'):'Drift through '+run.target+' to qualify')
+    (run.won?(record?'Personal best':'Best '+laps[course].toFixed(2)+' s'):'Drift through '+run.target+' to qualify')+(stored?'<br>Ghost saved for this street':'')
   audio.sfx(run.won?'finish':'fail')
   overlay(run.stage.name,run.won?(run.perfect===run.gates.length?'Perfect run':'Street cleared'):'Parked',body,run.won?(more?'Next street':'Back to garage'):'Try again',()=>{
     if(run.won){if(!more)return garage();course++;select()}
@@ -250,11 +270,11 @@ function pause(){
     fmt(run.score)+' pts · '+(d.distance/1000).toFixed(2)+' km<br>Longest slide '+run.bestChain.toFixed(1)+' s':street?'Drift through '+run.target+' of '+run.gates.length+' gates, then stop in the blue bay.':run.stage.tip,'Resume',()=>{panel.close();state=last;audio.unlock()})
 }
 function instructions(){
-  const views='<p>Drag to orbit, pinch or scroll to zoom. <b>C</b> changes view, <b>V</b> centers it and <b>H</b> opens photo mode. Use Pause for photos and a slow-motion replay of your last 12 seconds. On a gamepad, use the sticks to steer and look, triggers for pedals, A to drift and Y for views.</p>'
+  const views='<p>Drag to orbit, pinch or scroll to zoom. <b>B</b> toggles the cockpit. <b>C</b> cycles views, <b>V</b> centers it and <b>H</b> opens photo mode. Use Pause for photos and a slow-motion replay of your last 12 seconds. On a gamepad, use the sticks to steer and look, triggers for pedals, A to drift and Y for views.</p>'
   if(free)return overlay('Free ride','Explore the village',
     '<p>Drive with <b>WASD</b> or the arrows. Hold gas, steer and tap <b>Space</b> to drift. Take as many laps as you like. Pause to check your longest slide or return to the garage.</p>'+views,'Got it',()=>panel.close(),false)
   if(street)return overlay('Winter Drift Club','Street driving',
-    '<p>Use <b>WASD</b> or arrows. Brake before a turn, steer in and tap <b>Space</b> or <b>Drift</b> to slide.</p><p>Keep right for oncoming traffic. Pass between the gold poles at 10° or more. For <b>Perfect</b>, stay centered at 18–49° above 40 km/h. Chain gates for bonus points.</p><p>At the end, align the whole car in the blue bay and hold the handbrake. Slide into place for a bonus.</p><p><b>G</b> retries a missed gate · <b>F</b> resets the car · <b>R</b> restarts · <b>Esc</b> pauses</p>'+views,
+    '<p>Use <b>WASD</b> or arrows. Brake before a turn, steer in and tap <b>Space</b> or <b>Drift</b> to slide.</p><p>The cyan car is your fastest qualifying run. Toggle it in Pause. Keep right for oncoming traffic. Pass between the gold poles at 10° or more. For <b>Perfect</b>, stay centered at 18–49° above 40 km/h. Chain gates for bonus points.</p><p>At the end, align the whole car in the blue bay and hold the handbrake. Slide into place for a bonus.</p><p><b>G</b> retries a missed gate · <b>F</b> resets the car · <b>R</b> restarts · <b>Esc</b> pauses</p>'+views,
     'Got it',()=>panel.close(),false)
   overlay('Winter Drift Club','How to drift',
   '<p>Hold <b>W</b> to accelerate and <b>A / D</b> to steer. Arrow keys work too. Use <b>S</b> to brake or reverse.</p><p>Tap <b>Space</b> for a tighter slide. On a phone, hold Gas and a direction together, then tap Drift.</p><p>Longer slides build a 4× multiplier. Avoid the tree and snowbanks. Beat the goal before time runs out.</p><p><b>Esc</b> pauses · <b>R</b> restarts</p>'+views,
@@ -320,8 +340,8 @@ const looks=['Original','Amber','Glacier','Mono']
 let look=0
 $('look').onclick=()=>{look=(look+1)%looks.length;choose('look',looks[look])}
 let studio=false,saveFrame=false,viewTime=0
-function cycleView(){
-  choose('viewLabel',rig.cycle())
+function cycleView(e){
+  choose('viewLabel',e?.code==='KeyB'?rig.cockpit():rig.cycle())
   viewTime=1.4
 }
 $('view').onclick=cycleView
@@ -406,7 +426,7 @@ window.addEventListener('keydown',e=>{
     if(e.code==='KeyV')rig.reset()
     if(e.code==='KeyT'&&(state==='menu'||studio))rig.toggleSpin()
     if(e.code==='KeyL'&&state==='menu'&&!studio)$('lighting').click()
-    if(e.code==='KeyC'&&state!=='menu'&&!studio)cycleView()
+    if((e.code==='KeyC'||e.code==='KeyB')&&state!=='menu'&&!studio)cycleView(e)
   }
   if(studio||state==='menu'){
     if(e.repeat)return
@@ -488,7 +508,15 @@ function streetHUD(){
       direction+' · Gate '+Math.ceil(gate.s-run.along)+' m':
       next&&delta<6?direction:direction+'   '+Math.max(0,Math.round(delta))+' m')
     if(target){
-      choose('angleText',degrees+'°  ·  '+(degrees>=18&&degrees<=49?'Hold the slide':degrees>49?'Countersteer':'Aim for 18–49°'))
+      const dist=gate.s-run.along
+      const side=run.pos.side-gate.side
+      const alert=dist<=Math.max(10,speed*.72)
+      const lined=Math.abs(side)<=1.65&&d.slip*gate.turn.k>0&&degrees>=18&&degrees<=49&&speed>=40/3.6&&!run.invalid
+      const hint=lined?'Hold the slide':degrees>49?'Countersteer':
+        Math.abs(side)>1.65?(side>0?'Move left':'Move right'):
+        speed<40/3.6?'Aim for 40 km/h':alert?'Tap drift':'Aim for 18–49°'
+      meter.dataset.cue=lined?'ready':alert?'now':'aim'
+      choose('angleText',degrees+'°  ·  '+hint)
       meter.querySelector('i').style.left=Math.min(99,degrees/60*100)+'%'
     }
   }
@@ -500,7 +528,7 @@ function streetHUD(){
   choose('clock',pad(Math.floor(run.time/60))+':'+pad(Math.floor(run.time%60))+'.'+Math.floor(run.time*10)%10)
   $('clock').style.color=''
   choose('combo',run.chain>.12?run.multiplier+'×  ·  '+Math.round(Math.abs(d.slip)*180/Math.PI)+'°  ·  '+run.chain.toFixed(1)+' s':'')
-  road.drawMap($('map'),d,run)
+  road.drawMap($('map'),d,run,lap&&ghostOn?sampleLap(lap,run.time):null)
 }
 function hud(){
   if(free){
@@ -600,10 +628,15 @@ function frame(now){
       }
       if(street){
         stepTour(run,d,1/120,input,car.model)
+        trace.record(run,d)
         if(d.impact>4){audio.sfx('hit');shake=.1;flash('Snowbank  ·  Steer away',1.1)}
         if(run.signal){
           const {name,points}=run.signal
-          flash(name+(points?'  +'+fmt(points):''),1.5,!!points)
+          const g=run.gates.find(g=>g.time===run.time)
+          const best=g&&lap?.splits[g.index]
+          const diff=run.time-best
+          const split=ghostOn&&best?'  ·  '+(diff<0?'−':'+')+Math.abs(diff).toFixed(2)+' s':''
+          flash(name+(points?'  +'+fmt(points):'')+split,1.7,!!points)
           audio.sfx(points?'goal':'fail')
         }else if(progress<run.progress&&!run.gates.some(g=>Math.abs(g.s-run.along)<32)){
           flash('Drift  +250',.82);audio.sfx('select')
@@ -633,12 +666,20 @@ function frame(now){
   if(moving)replay.record(time,d,run,braking,car.pose())
   surface.update(moving?dt:0,driver,car.model,brake,streetActive?event:null,review?.time)
   viewpoint(dt,driver,event)
+  showRival(!studio&&ghostOn&&streetActive&&!free?lap:null,run?.time,driver)
+  car.group.visible=!rig.inSeat
+  if(document.body.hasAttribute('data-seat')!==rig.inSeat)document.body.toggleAttribute('data-seat',rig.inSeat)
   if(streetActive){road.village(clock,camera);road.updateTargets(event,clock)}
   else village(clock,camera)
   sky(clock,canvas.height,camera);festive(clock,camera)
   mirror(scene,camera,surface,graphics!=='Eco'&&quality>.7,graphics==='High')
   renderer.render(scene,camera)
   lens(moving?Math.abs(d.speed):0,studio?look:0,studio?Number($('exposure').value)||0:0)
+  if(rig.inSeat){
+    cockpit??=createCockpit(renderer)
+    cockpit(scene,driver,car.model,finishes[paint[carIndex]][1],audio.rpm,
+      event.throttle??input.gas,clock,surface,graphics==='Eco')
+  }
   if(saveFrame)capture()
   adapt()
   $('load').hidden=true

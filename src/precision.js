@@ -49,6 +49,7 @@ export function retry(run,d,gate=null){
   run.signal=null;run.streak=0;run.park=null;run.drifting=false;run.parkBonus=0
 }
 function award(run,g,d,model){
+  g.time=run.time
   const angle=Math.abs(d.slip)
   const crossed=Math.abs(run.pos.side-g.side)
   const yaw=wrap(-d.yaw-run.pos.h)
@@ -68,7 +69,8 @@ function award(run,g,d,model){
     run.streak=0
     g.result='miss'
     run.missed=g
-    run.signal={name:!inside?'Outside gate':run.invalid?'Contact':d.speed<8?'Too slow':'Slide through the gate',points:0}
+    run.signal={name:!inside?'Outside gate':run.invalid?'Contact':d.speed<8?'Too slow · 29 km/h min':
+      angle<10*Math.PI/180?'Not enough angle · Tap drift':'Slide with the turn',points:0}
   }
 }
 export function parkingStatus(d,model){

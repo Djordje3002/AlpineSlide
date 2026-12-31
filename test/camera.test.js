@@ -15,6 +15,7 @@ function rigAt(aspect=16/9){
   }
   const camera={
     aspect,near:.095,position:{set(x,y,z){Object.assign(this,{x,y,z})}},
+    rotation:{set(x,y,z){Object.assign(this,{x,y,z})}},
     lookAt(x,y,z){this.target={x,y,z};this.bank=0},
     rotateZ(v){this.bank+=v},
     setViewOffset(w,h,x,y){this.view={enabled:true,x:x/w,y:y/h}},
@@ -119,6 +120,8 @@ test('driving recentres after release, photo mode stays put and returning restor
   assert.ok(Math.abs(camera.position.x)<.001)
   assert.ok(!camera.view?.enabled)
   const height=camera.position.y
+  assert.equal(rig.cycle(),'Cockpit');update()
+  assert.ok(rig.inSeat)
   assert.equal(rig.cycle(),'Close');update()
   assert.ok(camera.position.y<height&&camera.position.y>2)
   assert.equal(rig.cycle(),'Wide')
@@ -145,7 +148,7 @@ test('all views clear the kerbs and frame the driver on tight, bank-side slides'
             assert.ok(Math.abs(track.locate(x,z,along).side)<track.width)
             visible(camera,d)
           }
-          if(i<4)rig.cycle()
+          if(i<4&&rig.cycle()==='Cockpit')rig.cycle()
         }
       }
     }
@@ -179,4 +182,25 @@ test('reduced motion suppresses roll, impact shake and high-speed lens effects',
   assert.equal(camera.fov,fov)
   assert.equal(camera.position.y,y)
   assert.equal(Math.abs(camera.bank),0)
+})
+
+test('cockpit, replay, automatic parking view and garage keep the correct camera',()=>{
+  for(const aspect of [.46,1.7]){
+    const {rig,camera,state,update,d}=rigAt(aspect)
+    const track=route(0)
+    Object.assign(state,{state:'ready',street:true,run:{track,along:0}})
+    Object.assign(d,{x:2.6,z:0,yaw:0,speed:20,slip:.5})
+    assert.equal(rig.cockpit(),'Cockpit')
+    update()
+    assert.ok(rig.inSeat)
+    assert.ok(camera.position.x<2.6&&camera.position.y>1.2&&camera.position.y<1.4)
+    assert.ok(camera.rotation.y>0&&camera.rotation.y<d.slip)
+    state.state='photo';update()
+    assert.ok(!rig.inSeat)
+    state.state='paused';update()
+    assert.ok(rig.inSeat)
+    state.state='running';state.run.parking=true;state.run.along=track.length-25;d.z=25;update()
+    assert.ok(!rig.inSeat&&camera.position.y>=11)
+    state.state='menu';update();assert.ok(!rig.inSeat)
+  }
 })

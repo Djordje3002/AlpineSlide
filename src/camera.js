@@ -8,7 +8,7 @@ const garageWide={x:.68,y:.49,width:.55,height:.55}
 const garageTall={x:.5,y:.445,width:.91,height:.28}
 const studioWide={x:.5,y:.46,width:.78,height:.7}
 const studioTall={x:.5,y:.46,width:.92,height:.61}
-const views=['Chase','Close','Wide','Overhead']
+const views=['Chase','Cockpit','Close','Wide','Overhead']
 
 // Project a body envelope shared by the three cars. The nearer end fills
 // more of the image than the farther one, especially close to a wall.
@@ -72,7 +72,7 @@ export function createCameraRig(camera,canvas){
   const near=camera.near
   const pointers=new Map()
   const {touchAction,cursor}=canvas.style
-  let view=0,spin=false,menu=true,photo=false,active=true,snap=true
+  let inSeat=false,view=0,spin=false,menu=true,photo=false,active=true,snap=true
   const frame={...garageWide}
   let heading=0,orbit=0,pitch=0,scale=1,azimuth=0,elevation=0,zoom=1,delay=0
   let arm=0,lift=0,lead=0,fov=0,clearance=1,lensFit=0
@@ -147,7 +147,9 @@ export function createCameraRig(camera,canvas){
   function update(dt,{state,d,street,run,shake=0,time=0,framing,showcase=false,photo:still=false,reducedMotion=reduce?.matches}){
     const nextPhoto=still||state==='photo'
     active=state==='menu'||state==='ready'||state==='running'||nextPhoto
-    if(!active)return
+    const seat=!nextPhoto&&state!=='menu'&&view===1&&!(street&&run?.parking&&run.track.length-run.along<53)
+    if(inSeat!==seat){inSeat=seat;snap=true}
+    if(!active&&!snap)return
     if(menu!==(state==='menu')){
       menu=state==='menu'
       reset(true)
@@ -186,6 +188,21 @@ export function createCameraRig(camera,canvas){
     const turn=stillCamera?0:clamp((d.lateral||0)/17,-1,1)
     const accel=stillCamera?0:clamp((d.accel||0)/17,-1,1)
     const bump=stillCamera?0:shake*Math.sin(98*time)
+    if(inSeat){
+      // Offset from the centreline to the left seat. Look into a slide
+      // without decoupling the driver's view from chassis rotation.
+      const x=-.323+.038*turn,z=.08-.035*accel
+      const c=Math.cos(d.yaw),s=Math.sin(d.yaw)
+      camera.position.set(d.x+x*c+z*s,1.255+.22*bump,d.z-x*s+z*c)
+      camera.rotation.set(-.056+.024*accel-clamp(pitch,-.24,.26),
+        d.yaw+clamp(orbit,-1.16,1.16)+d.slip*.56,-turn*.033,'YXZ')
+      camera.near=near
+      camera.fov=clamp((tall?88:clamp(88-16*camera.aspect,52,76))+velocity*.31,52,102)*scale
+      camera.updateProjectionMatrix()
+      snap=false
+      return
+    }
+    const exterior=view===0?0:view===1?3:view-1
     const target=d.yaw+(photo?0:d.slip*.6)
     heading+=wrap(target-heading)*(snap?1:ease(dt,9))
     const park=!photo&&street&&run.parking?1-smooth(clamp((run.track.length-run.along-30)/24,0,1)):0
@@ -193,10 +210,10 @@ export function createCameraRig(camera,canvas){
     const angle=heading+wrap(-heading)*park+orbit
     const s=Math.sin(angle),c=Math.cos(angle)
     const blend=instant?1:ease(dt,7.4)
-    const distance=photo?7.25:[6.55+velocity*.044,5.34+velocity*.036,8.72+velocity*.05,4.2][view]
-    const height=photo?1.93:[street?2.54+velocity*.028:3.12+velocity*.047,1.97+velocity*.021,3.91+velocity*.032,13.2][view]
-    const ahead=photo?0:[street?4.6+velocity*.033:3,3.5,5.7,3.5][view]
-    const lens=photo?41:[street?55:58,56,59,60][view]+velocity*(view===3 ? .13 : .33)
+    const distance=photo?7.25:[6.55+velocity*.044,5.34+velocity*.036,8.72+velocity*.05,4.2][exterior]
+    const height=photo?1.93:[street?2.54+velocity*.028:3.12+velocity*.047,1.97+velocity*.021,3.91+velocity*.032,13.2][exterior]
+    const ahead=photo?0:[street?4.6+velocity*.033:3,3.5,5.7,3.5][exterior]
+    const lens=photo?41:[street?55:58,56,59,60][exterior]+velocity*(exterior===3 ? .13 : .33)
     arm=mix(arm,mix(distance+(tall?1.58:0),3.6,park),blend)
     lift=mix(lift,mix(height,tall?15:12,park),blend)
     lead=mix(lead,mix(ahead,clamp((d.z-22)*.4,-2.2,2.2),park),blend)
@@ -233,7 +250,7 @@ export function createCameraRig(camera,canvas){
     const a=camera.aspect
     const {left,right,low,high}=silhouette(bearing-d.yaw,flat,down,depth,side,back*down-(y-.7)*flat)
     const fit=photo ? .5*Math.max((right-left)/(.9*a),(high-low)/.71):
-      Math.max(Math.max(-left,right)/(.93*a),-low/(view===1 ? .87 : .78),high/.88)
+      Math.max(Math.max(-left,right)/(.93*a),-low/(exterior===1 ? .87 : .78),high/.88)
     lensFit=Math.max(fit,mix(lensFit,fit,instant?1:ease(dt,4.6)))
     const tangent=Math.max(Math.tan(fov*Math.PI/360),lensFit)*scale
     camera.fov=360/Math.PI*Math.atan(tangent)
@@ -245,7 +262,9 @@ export function createCameraRig(camera,canvas){
     update,reset,cancel,rotate,zoom:magnify,
     get view(){return views[view]},
     get spinning(){return spin},
-    cycle(){reset();view=(view+1)%views.length;return views[view]},
+    get inSeat(){return inSeat},
+    cockpit(){reset(true);view=view===1?0:1;return views[view]},
+    cycle(){reset(view===1||view===0);view=(view+1)%views.length;return views[view]},
     toggleSpin(){setSpin((menu||photo)&&!spin);return spin},
     dispose(){
       cancel();setSpin(false)

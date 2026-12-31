@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#101d3b">
 <title>Alpine Slide · Winter Drift Club</title>
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css?v=6">
-<script defer src="alpine.js?v=6"></script>
+<link rel="stylesheet" href="style.css?v=7">
+<script defer src="alpine.js?v=7"></script>
 <meta name="description" content="Drift a Mercedes-Benz 190 E Evolution II or classic BMW through a snowy Alpine village. Race three circuits, practise your slides or explore in Free Ride.">
 </head>
 <body data-view="menu">
@@ -35,7 +35,7 @@
 <div id="brand"><img src="mark.svg" alt="">WINTER DRIFT CLUB</div>
 <div id="record"><svg><use href="#trophy"/></svg><span>BEST</span> <b id="best">0</b></div>
 <button class="pill" id="lighting" title="Change lighting (L)"><svg aria-hidden="true"><use href="#i-light"/></svg><span id="lightName">Dusk</span></button>
-<button class="circle" id="view" title="Change camera (C)" aria-label="Change camera (C)"><svg aria-hidden="true"><use href="#i-video"/></svg></button>
+<button class="circle" id="view" title="Cockpit (B) · Change camera (C)" aria-label="Change camera (C)"><svg aria-hidden="true"><use href="#i-video"/></svg></button>
 <button class="circle" id="sound" aria-label="Mute sound"><svg><use href="#vol"/></svg></button>
 <button class="circle" id="help" aria-label="How to play"><svg><use href="#question"/></svg></button>
 <button class="circle" id="reset" aria-label="Reset car to road" title="Reset car (F)"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg></button>
@@ -103,7 +103,7 @@
 </div>
 <div id="photoStatus" role="status"></div>
 </section>
-<div id="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive <kbd>Space</kbd> Handbrake</div>
+<div id="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive <kbd>Space</kbd> Drift <kbd>B</kbd> Cockpit</div>
 <section id="hud">
 <div id="task"><div class="eyebrow" id="objective"></div>
 <div id="progress"></div><div id="gateDots" aria-hidden="true"></div><div class="bar"><i></i></div></div>
@@ -127,6 +127,7 @@
 <div class="eyebrow" id="kicker"></div><h2 id="heading"></h2>
 <div id="body"></div>
 <div id="options"><button id="graphics" class="pill">Graphics · Auto</button>
+<button id="ghost" class="pill">Ghost · On</button>
 <button id="photo" class="pill"><svg aria-hidden="true"><use href="#i-camera"/></svg>Photo &amp; replay</button></div>
 <button id="continue" class="primary"></button>
 <div id="actions"><button id="retry">Retry</button><button id="home">Garage</button></div>
